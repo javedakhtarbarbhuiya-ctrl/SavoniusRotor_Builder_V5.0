@@ -60,11 +60,37 @@ namespace SavoniusRotor
                 string list = String.Join(",", parts);
                 json.Append(json.Length > 1 ? "," : "").Append("\"" + key + "\":").Append(key == "tsr" ? "[" + list + "]" : list);
             }
+            json.Append(",").Append(Parameters(options));
             string optionsFile = Path.Combine(workDir, "solve_options.json");
             if (Busy) return "Ansys is already running.";
             try { Directory.CreateDirectory(workDir); File.WriteAllText(optionsFile, json.Append("}").ToString()); }
             catch (Exception ex) { return "Could not write the analysis settings: " + ex.Message; }
             return Start("solve.py", mesh, Quote(mesh) + " " + Quote(workDir) + " " + Quote(outputFolder) + " " + Quote(optionsFile));
+        }
+
+        // Figures and Markdown file from the finished analyses. Does not use Ansys.
+        public string StartReport(Dictionary<string, string> options, string outputFolder)
+        {
+            if (Busy) return "Wait until the running Ansys job has finished.";
+            string optionsFile = Path.Combine(workDir, "report_options.json");
+            try { Directory.CreateDirectory(workDir); File.WriteAllText(optionsFile, "{" + Parameters(options) + "}"); }
+            catch (Exception ex) { return "Could not write the report settings: " + ex.Message; }
+            return Start("report.py", null, Quote(outputFolder) + " " + Quote(optionsFile));
+        }
+
+        // The dashboard inputs (sent as p.NAME=number) as a JSON member.
+        static string Parameters(Dictionary<string, string> options)
+        {
+            var items = new List<string>();
+            foreach (KeyValuePair<string, string> option in options)
+            {
+                double value;
+                if (option.Key.StartsWith("p.", StringComparison.Ordinal) && System.Text.RegularExpressions.Regex.IsMatch(option.Key, @"^p\.\w+$") &&
+                    Double.TryParse(option.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) &&
+                    !Double.IsNaN(value) && !Double.IsInfinity(value))
+                    items.Add("\"" + option.Key.Substring(2) + "\":" + value.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return "\"parameters\":{" + String.Join(",", items) + "}";
         }
 
         string Start(string scriptName, string source, string arguments)
@@ -77,8 +103,8 @@ namespace SavoniusRotor
                 busy = true;
             }
             OnState(true, false);
-            OnLog("Using " + source + " from " + File.GetLastWriteTime(source).ToString("dd MMM HH:mm") + ".");
-            var thread = new Thread(delegate () { Run(script, arguments); });
+            if (source != null) OnLog("Using " + source + " from " + File.GetLastWriteTime(source).ToString("dd MMM HH:mm") + ".");
+            var thread = new Thread(delegate () { Run(script, arguments, source != null); });
             thread.IsBackground = true;
             thread.Start();
             return null;
@@ -137,14 +163,14 @@ namespace SavoniusRotor
             Thread.Sleep(5000); // gives the licence time to be released
         }
 
-        void Run(string script, string arguments)
+        void Run(string script, string arguments, bool usesAnsys)
         {
             bool succeeded = false, reported = false;
             string lastError = "";
             try
             {
                 Directory.CreateDirectory(workDir);
-                CloseAnsys();
+                if (usesAnsys) CloseAnsys();
                 var start = new ProcessStartInfo("python", "-u " + Quote(script) + " " + arguments)
                 {
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -164,7 +190,7 @@ namespace SavoniusRotor
                     }
                     process.WaitForExit();
                     succeeded &= process.ExitCode == 0;
-                    if (!succeeded && !reported) OnLog("Error: the Ansys script stopped (code " + process.ExitCode + "). " + lastError);
+                    if (!succeeded && !reported) OnLog("Error: the script stopped (code " + process.ExitCode + "). " + lastError);
                 }
             }
             catch (System.ComponentModel.Win32Exception) { OnLog("Error: Python was not found. Install Python, then run: python -m pip install ansys-fluent-core"); }

@@ -2,11 +2,12 @@
 
 usage: python solve.py <mesh .msh.h5> <work folder> <output folder> <options JSON file>
 options: V (m/s), D, H (m, rotor diameter and blade height), plate, total (m, largest plate and full rotor height),
-         tsr (list), iterations (limit per tip speed ratio)
+         tsr (list), iterations (limit per tip speed ratio), parameters (all dashboard inputs, for the report)
 Prints LOG / RESULT / ERROR lines. Creating cancel.flag in the work folder stops the run.
 """
-import glob, json, math, os, shutil, sys, threading, time
-from mesh import Stop, launch, log
+import datetime, glob, json, math, os, re, shutil, sys, threading, time
+import flow_images, report
+from mesh import Stop, digest, launch, log
 
 RHO, MU = 998.2, 1.003e-3
 STEP = 10        # iterations between torque readings
@@ -55,6 +56,27 @@ def setup(session, o):
     return s, frame
 
 
+def mesh_info(mesh):
+    info = {"sha256": digest(mesh)}
+    try:
+        with open(mesh + ".json", encoding="utf-8") as f: saved = json.load(f)
+        if saved.get("sha256") == info["sha256"]: info = saved
+    except (OSError, ValueError): pass   # mesh from an older version
+    return info
+
+
+def residuals(work):
+    """Iteration and the six scaled residuals from the newest Fluent transcript."""
+    rows = {}
+    files = glob.glob(os.path.join(work, "*.trn"))
+    if files:
+        with open(max(files, key=os.path.getmtime), errors="replace") as f:
+            for line in f:
+                m = re.match(r"\s+(\d+)((?:\s+\d\.\d+e[+-]\d+){6})\s+\d+:\d\d:\d\d", line)
+                if m: rows[int(m[1])] = [float(v) for v in m[2].split()]
+    return rows
+
+
 def solve(s, frame, o, tsr):
     omega = 2 * tsr * o["V"] / o["D"]
     frame.mrf_omega.value = omega
@@ -77,7 +99,7 @@ def solve(s, frame, o, tsr):
     mean = sum(last) / len(last)
     power = mean * omega
     return {"kind": "solve", "tsr": tsr, "omega": omega, "torque": mean, "spread": (max(last) - min(last)) / 2, "power": power, "cp": power / stream,
-            "iterations": len(history) * STEP, "settled": settled, "minutes": round((time.time() - started) / 60, 1)}
+            "iterations": len(history) * STEP, "settled": settled, "minutes": round((time.time() - started) / 60, 1)}, history
 
 
 def main():
@@ -107,13 +129,27 @@ def main():
         log("Setting up water, inlet, outlet and rotor...")
         s, frame = setup(session, o)
         s.solution.initialization.hybrid_initialize()
+        info, before = mesh_info(mesh), 0
         for tsr in o["tsr"]:
-            result = solve(s, frame, o, tsr)
+            result, history = solve(s, frame, o, tsr)
             name = f"SavoniusRotor_TSR{tsr:g}"
             s.file.write_case_data(file_name=name + ".cas.h5")
             for ext in (".cas.h5", ".dat.h5"): shutil.move(os.path.join(work, name + ext), os.path.join(out, name + ext))
             result["file"] = os.path.join(out, name + ".cas.h5")
+            flow = os.path.join(out, name + ".flow.npz")
+            if os.path.exists(flow): os.remove(flow)
+            try: flow_images.capture(session, flow, o["D"])
+            except Exception as ex: log("The flow images could not be saved: " + " ".join(str(ex).split())[:300])
+            rows = residuals(work)
+            record = {"finished": datetime.datetime.now().isoformat(timespec="seconds"), "result": result, "step": STEP, "window": WINDOW, "history": history,
+                      "residuals": [[n - before] + rows[n] for n in sorted(rows) if before < n <= before + result["iterations"]], "mesh": info,
+                      "options": {k: o[k] for k in ("V", "D", "H", "plate", "total", "iterations")}, "parameters": o.get("parameters")}
+            before += result["iterations"]
+            with open(os.path.join(out, name + ".json"), "w", encoding="utf-8") as f: json.dump(record, f)
             print("RESULT " + json.dumps(result), flush=True)
+        log("Making the figures, images and report...")
+        try: report.create(out)
+        except Exception as ex: log("The report could not be made: " + " ".join(str(ex).split())[:300])
         return 0
     except Exception as ex:
         print("ERROR " + (" ".join(str(ex).split())[:500] or type(ex).__name__), flush=True)

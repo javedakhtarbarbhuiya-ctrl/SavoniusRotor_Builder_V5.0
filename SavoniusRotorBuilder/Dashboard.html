@@ -113,6 +113,10 @@ svg{width:100%;height:auto;display:block;overflow:visible}svg text{fill:var(--mu
 <div class="card"><h2>Torque and power from your Fluent runs</h2>
 <p><b>Run analysis</b> in the ANSYS Fluent prep tab fills this table for you. Positive torque means the water drives the rotor; negative means it brakes it. To enter values by hand, keep water speed fixed and change rotor speed for each tip speed ratio. Use the torque about the rotor axis in N·m, averaged over the last 3 revolutions, with a plus sign when it acts in the rotor's turning direction (this rotor turns from +X towards +Z, so a torque Fluent reports about +Y needs its sign reversed). Power = torque × rotor speed.</p>
 <div class="scroll"><table id="t-res"></table></div><div id="c3" style="margin-top:12px"></div><div class="tip" id="tip3"></div></div>
+<div class="card"><h2>Figures and data for your paper</h2>
+<p class="mut">Saves graphs and CFD images (velocity, pressure, vorticity, wake, rotor pressure and mesh) as 600 dpi PNG and PDF, and a Markdown file with every parameter and result, in the Report folder inside your output folder. This happens by itself after each analysis. Only finished analyses are used, not torques typed in by hand.</p>
+<div class="vbar"><button class="pri" id="reportrun">Make figures and report</button><button id="reportopen">Open folder</button><span id="reportmsg" role="status"></span></div>
+<pre id="reportlog" class="mut" style="margin:8px 0 0;font:12px var(--mono);white-space:pre-wrap"></pre></div>
 <div class="card"><h2>Mesh independence check</h2><p>Run the design point at three result resolution levels (for example 4, 5, 6). A torque change under 2% between the last two is a common target.</p>
 <div class="scroll"><table id="t-mesh"></table></div><p id="meshmsg" class="mut"></p></div>
 </section>
@@ -675,15 +679,15 @@ function say(t,c){$('buildmsg').textContent=t;$('buildmsg').className=c||''}
 window.savoniusHostLog=line=>{$('buildlog').textContent+=( $('buildlog').textContent?'\n':'')+line;$('buildlog').scrollTop=$('buildlog').scrollHeight};
 window.savoniusHostResult=message=>say(message,'bad');
 // Ansys meshing (ansys/mesh.py, started by the desktop app)
-let job='mesh'; // which Ansys panel the messages belong to
-function meshSay(t,c){const m=$(job=='mesh'?'ameshmsg':'solvemsg');m.textContent=t;m.className=c||''}
+let job='mesh'; // which panel the messages belong to
+function meshSay(t,c){const m=$({mesh:'ameshmsg',solve:'solvemsg',report:'reportmsg'}[job]);m.textContent=t;m.className=c||''}
 window.savoniusMeshLog=line=>{const l=$(job+'log');l.textContent+=(l.textContent?'\n':'')+line;l.scrollTop=l.scrollHeight};
 window.savoniusMeshError=t=>meshSay(t,'bad');
-window.savoniusMeshState=(busy,ok)=>{$('meshrun').disabled=$('solverun').disabled=busy;$('meshstop').hidden=!busy||job!='mesh';$('solvestop').hidden=!busy||job!='solve';const n=job=='mesh'?'Mesh':'Analysis';if(busy)meshSay(job=='mesh'?'Ansys is working. This usually takes several minutes.':'Fluent is solving. This can take an hour or more.');else meshSay(ok?n+' finished.':n+' stopped. See the messages below.',ok?'good':'bad')};
+window.savoniusMeshState=(busy,ok)=>{$('meshrun').disabled=$('solverun').disabled=$('reportrun').disabled=busy;$('meshstop').hidden=!busy||job!='mesh';$('solvestop').hidden=!busy||job!='solve';const n={mesh:'Mesh',solve:'Analysis',report:'Report'}[job];if(busy)meshSay(job=='report'?'Making the figures...':job=='mesh'?'Ansys is working. This usually takes several minutes.':'Fluent is solving. This can take an hour or more.');else meshSay(ok?n+' finished.':n+' stopped. See the messages below.',ok?'good':'bad')};
 function solveResult(r){const t=$('t-solve');if(!t.rows.length)t.innerHTML='<tr><th>TSR</th><th>Torque (N·m)</th><th>Power (W)</th><th>Cp</th><th>Iterations</th><th>Settled?</th></tr>';
  const tr=t.insertRow();[r.tsr,r.torque.toFixed(4)+' ± '+r.spread.toFixed(4),r.power.toFixed(2),r.cp.toFixed(3),r.iterations,r.settled?'Yes':'No, use a higher limit'].forEach(x=>tr.insertCell().textContent=x);
  const i=L.findIndex(l=>Math.abs(l-r.tsr)<1e-9);if(i>=0){$('q'+i).value=S.res[i]=String(+r.torque.toPrecision(5));store.set(S);results()}}
-window.savoniusMeshResult=json=>{const r=JSON.parse(json),q=r.quality;if(r.kind=='solve')return solveResult(r);
+window.savoniusMeshResult=json=>{const r=JSON.parse(json),q=r.quality;if(r.kind=='solve')return solveResult(r);if(r.kind=='report'){const l=$('reportlog');l.textContent=`Saved ${r.figures} figures from ${r.runs} analysis run${r.runs==1?'':'s'}: ${r.file}`+(r.unsettled?`\n${r.unsettled} of ${r.runs} did not settle. Read "Check before publishing" in the file first.`:'');return}
  const rows=[['Cells',r.cells?r.cells.toLocaleString('en-US')+' of 1,000,000 allowed':'not reported'],['Lowest orthogonal quality',q==null?'not reported':q.toFixed(3)+(q>=.2?' (good)':q>=.1?' (acceptable)':q>=.01?' (usable, check convergence)':' (poor, try another mesh setting)')],['Cell size on rotor',r.rotor_mm+' mm'],['Time taken',r.minutes+' min'],['Mesh file',r.file]];
  $('t-amesh').innerHTML='';rows.forEach(([a,b])=>{const tr=$('t-amesh').insertRow();tr.insertCell().textContent=a;tr.insertCell().textContent=b})};
 $('meshrun').onclick=()=>{if(!local){meshSay('Open this dashboard in the Savonius Rotor Builder app to use Ansys.','bad');return}
@@ -691,7 +695,10 @@ $('meshrun').onclick=()=>{if(!local){meshSay('Open this dashboard in the Savoniu
 $('solverun').onclick=()=>{job='solve';if(!local){meshSay('Open this dashboard in the Savonius Rotor Builder app to use Ansys.','bad');return}
  if($('err').textContent)return meshSay('Fix the design inputs first.','bad');if(M.vof)return meshSay('The analysis supports single-phase water only. Change the model configuration first.','bad');
  $('solvelog').textContent='';$('t-solve').innerHTML='';const o={V:M.p.V,D:M.p.D,H:M.H,plate:M.Do,total:M.H+M.bt+M.tt,iterations:$('s-it').value,tsr:$('s-tsr').value=='all'?L.join(','):M.p.tsr};
- chrome.webview.postMessage('solve\n'+Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&'))};
+ send('solve',o)};
+function send(name,o){chrome.webview.postMessage(name+'\n'+[...Object.entries(o),...Object.entries(M.p).map(([k,v])=>['p.'+k,v])].map(([k,v])=>k+'='+encodeURIComponent(v)).join('&'))}
+$('reportrun').onclick=()=>{job='report';if(!local){meshSay('Open this dashboard in the Savonius Rotor Builder app to make the report.','bad');return}$('reportlog').textContent='';send('report',{})};
+$('reportopen').onclick=()=>{if(local)folder('open')};
 $('solvestop').onclick=$('meshstop').onclick=()=>{chrome.webview.postMessage('meshcancel');meshSay('Stopping...')};
 // output folder, stop and reset
 let stopping=false;

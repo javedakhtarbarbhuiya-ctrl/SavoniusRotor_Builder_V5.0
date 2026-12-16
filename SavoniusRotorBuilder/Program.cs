@@ -289,6 +289,12 @@ namespace SavoniusRotor
             if (message == "meshcancel") { ansys.Cancel(); return; }
             if (message == "buildstop") { host.Stop(); return; }
             if (message == "resetprogress" || message.StartsWith("folder\n", StringComparison.Ordinal)) { BeginInvoke((Action)(() => HandleFolder(message))); return; } // a dialog must not open inside a WebView2 event
+            if (message.StartsWith("report\n", StringComparison.Ordinal))
+            {
+                string failure = ansys.StartReport(Host.Parse(message.Substring(7)), host.OutDir);
+                if (failure != null) RunScript("window.savoniusMeshError&&window.savoniusMeshError(" + JsString(failure) + ")");
+                return;
+            }
             bool solve = message.StartsWith("solve\n", StringComparison.Ordinal);
             if (solve || message.StartsWith("mesh\n", StringComparison.Ordinal))
             {

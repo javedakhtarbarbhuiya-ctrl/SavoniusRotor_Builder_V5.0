@@ -14,7 +14,7 @@ The app uses the local SolidWorks COM API directly. It does not start an HTTP se
 
 Power = torque x rotor speed. Cp = power / (0.5 x water density x D x H x V^3).
 If SolidWorks is installed elsewhere, edit the SWAPI line in the .cmd. The first run needs internet access to restore WebView2 from NuGet; later runs use the restored package. The WebView2 Runtime is required when running the app.
-The ANSYS Fluent prep tab can also mesh and solve in Ansys Fluent 2025 R2 Student. This needs Python with ansys-fluent-core (python -m pip install ansys-fluent-core). Starting a mesh or analysis closes other running Ansys programs. The analysis is new and has not completed a full run yet; check its results. SolidWorks uses +Y as Top/vertical and rotor axis, +X as flow, and Z as the lateral direction.
+The ANSYS Fluent prep tab can also mesh and solve in Ansys Fluent 2025 R2 Student. This needs Python with ansys-fluent-core (python -m pip install ansys-fluent-core matplotlib). Starting a mesh or analysis closes other running Ansys programs. The steady frozen-rotor analysis is a check of the setup; do not use its torque, Cp or flow images as final results. SolidWorks uses +Y as Top/vertical and rotor axis, +X as flow, and Z as the lateral direction.
 
 If a build fails, the red message appears in the dashboard log and in Documents\SavoniusRotor\build_log.txt. Send that text.
 The launcher publishes the app into %LOCALAPPDATA%\SavoniusRotorBuilder.

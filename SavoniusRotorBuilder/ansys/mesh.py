@@ -72,6 +72,10 @@ def launch(work, cancelled, mode="meshing"):
                 time.sleep(1)
 
 
+def digest(path):
+    with open(path, "rb") as f: return hashlib.file_digest(f, "sha256").hexdigest()
+
+
 def sizes(dim, wall_mm, scale):
     d, _, volume, _ = dim
     rotor = 0.0192 * d * 1000 * scale
@@ -161,6 +165,9 @@ def main():
         session.tui.file.write_mesh("SavoniusRotor.msh.h5")
         if not os.path.exists(local): raise Stop("Fluent did not write the mesh file.")
         shutil.copyfile(local, out)
+        with open(out + ".json", "w", encoding="utf-8") as f:   # read by solve.py for the report
+            json.dump({"sha256": digest(out), "cells": cells, "quality": float(q[-1]) if q else None, "preset": quality,
+                       "rotor_mm": round(z["rotor"], 2), "interface_mm": round(z["interface"], 2), "max_mm": round(z["max"], 1)}, f)
         print("RESULT " + json.dumps({"cells": cells, "quality": float(q[-1]) if q else None, "minutes": round((time.time() - started) / 60, 1),
               "rotor_mm": round(z["rotor"], 2), "file": out, "source_time": os.path.getmtime(src)}), flush=True)
         return 0

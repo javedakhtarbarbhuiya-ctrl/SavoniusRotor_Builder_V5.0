@@ -1,0 +1,717 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">
+<title>Savonius Turbine Dashboard V5.0</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: header with key numbers, four workflow tabs, cards in a wrapping grid */
+:root{color-scheme:dark;--bg:#0e151a;--card:#162027;--fg:#e6eef2;--mut:#93a7b3;--line:#2a3942;--acc:#5cc3cf;--accfg:#06191c;--s1:#3987e5;--good:#5fcf82;--warn:#f0b455;--bad:#ff8a80;
+--disp:"Space Grotesk",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body)}
+.wrap{max-width:1080px;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--disp);text-wrap:balance;margin:0}h1{font-size:28px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:14px 0 4px}
+p{margin:6px 0}.mut{color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.kpi,.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.kpi b{display:block;font:600 22px var(--disp)}.kpi span{font-size:12px;color:var(--mut)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+button{font:500 14px var(--body);background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer}
+button[aria-selected="true"],button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.card{margin-bottom:12px}.grid .card{margin:0}
+.inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+label.f{font-size:12px;color:var(--mut);display:block}
+input[type=number],select,textarea{width:100%;font:14px var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 8px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font:13px var(--mono);font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--mut);font-weight:500}
+th:first-child,td:first-child{text-align:left}td input[type=number]{width:110px}
+#t-set td,#t-set th,#t-bnd td,#t-bnd th{white-space:normal;text-align:left;vertical-align:top}
+ol.steps{list-style:none;padding:0;margin:0}ol.steps li{border-top:1px solid var(--line);padding:10px 0}
+ol.steps label{display:flex;gap:10px;cursor:pointer}ol.steps input{margin-top:5px;accent-color:var(--acc);flex:none}
+ol.steps strong{display:block}ol.steps small{display:block;color:var(--mut);font-size:13.5px}
+li.done strong{text-decoration:line-through;color:var(--mut)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0}
+textarea{height:170px;white-space:pre}
+svg{width:100%;height:auto;display:block;overflow:visible}svg text{fill:var(--mut);font:11px var(--mono)}
+.tip{font:13px var(--mono);min-height:20px}
+#glbox{position:relative}#gl{display:block;width:100%;height:520px;background:#0a1014;border-radius:6px;cursor:grab;touch-action:none}
+#callouts{position:absolute;inset:0;pointer-events:none;overflow:hidden}#callouts[hidden]{display:none}#callouts svg{position:absolute;inset:0;width:100%;height:100%}#callouts line{stroke:var(--mut);stroke-width:1}#callouts circle{fill:var(--acc)}
+#callouts span{position:absolute;max-width:46%;font:12px var(--mono);color:var(--fg);background:rgba(14,21,26,.85);border:1px solid var(--line);border-radius:5px;padding:5px 8px}#callouts b{display:block;color:var(--acc)}
+.vbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}.vbar button[aria-pressed="true"]{background:var(--acc);color:var(--accfg)}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+@media (max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<div class="wrap">
+<h1>Savonius Turbine Dashboard <span style="font:600 14px var(--mono);color:var(--acc);border:1px solid var(--acc);border-radius:5px;padding:2px 7px;vertical-align:middle">V5.0</span></h1>
+<p class="mut">Hydrokinetic Savonius rotor with twisted buckets and end plates. Build the rotor in SolidWorks, then prepare fluid domains and CFD boundaries in ANSYS SpaceClaim or Meshing before solving in Fluent. Starting values are examples; change them to match your project.</p>
+<div class="kpis" id="kpis"></div>
+<div class="card"><h2>Commands</h2>
+<div class="vbar"><label class="f" for="i-scope" style="margin:0">Build scope</label><select id="i-scope" style="width:auto;max-width:100%"><option value="ROTOR_ONLY">Rotor solid only</option><option value="ROTOR_PLUS_FLUID">Rotor + channel fluid volume</option><option value="FULL_CFD_DOMAIN">Rotor + fluid and rotating zones</option></select></div>
+<p class="mut" id="scopenote"></p>
+<div class="vbar"><label class="f" style="margin:0">Save to</label><code id="outdir" style="font:13px var(--mono);overflow-wrap:anywhere"></code></div>
+<div class="vbar"><button id="fbrowse">Browse...</button><button id="fopen">Open folder</button><label class="f" for="fname" style="margin:0">New folder</label><input id="fname" type="text" placeholder="e.g. Rotor_130mm" style="width:180px;font:14px var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 8px"><button id="fnew">Create</button><span id="foldermsg" role="status"></span></div>
+<div class="vbar"><button class="pri" id="build">Build in SolidWorks</button><button id="buildstop" hidden>Stop</button><button id="buildreset">Reset progress</button><span id="buildmsg" role="status"></span></div>
+<div class="vbar"><label><input type="checkbox" id="reuse" checked> Continue from finished models when the inputs match</label></div>
+<pre id="buildlog" class="mut" style="margin:8px 0 0;max-height:150px;overflow:auto;font:12px var(--mono);white-space:pre-wrap"></pre>
+<p class="mut" id="hostnote">Build creates Y-up SolidWorks geometry, runs the CAD quality gate, and exports Parasolid X_T for ANSYS. It also saves the rotor part, STL, optional CFD part and STEP, validation reports, and manifests in Documents\SavoniusRotor. Create or repair Named Selections in ANSYS and run a trial mesh there.</p></div>
+<p class="mut" id="ptext"></p><div class="bar"><i id="pbar"></i></div>
+<nav role="tablist" style="margin-top:14px">
+<button role="tab" data-t="design">1. Rotor design</button><button role="tab" data-t="solidworks">2. SolidWorks API</button><button role="tab" data-t="fluent">3. ANSYS Fluent prep</button><button role="tab" data-t="results">4. Results</button></nav>
+
+<section id="design">
+<div class="card"><div class="vbar" style="justify-content:space-between"><h2 style="margin:0">Design inputs</h2><button id="inreset">Reset inputs</button></div><div class="inputs" id="inputs"></div><p id="err" class="bad"></p></div>
+<div class="card"><h2>3D view: rotor, hub and end plates</h2>
+<div class="vbar"><button data-v="iso">Isometric</button><button data-v="front">Front</button><button data-v="top">Top</button><button id="zin" aria-label="Zoom in">Zoom +</button><button id="zout" aria-label="Zoom out">Zoom −</button><button id="spin" aria-pressed="false">Spin</button><label><input type="checkbox" id="showtop" checked> Top plate</label><label><input type="checkbox" id="showbot" checked> Bottom plate</label><label><input type="checkbox" id="showcut"> Cutaway</label><label><input type="checkbox" id="showdim" checked> Dimensions</label><label><input type="checkbox" id="showdom"> Fluid domain</label><label><input type="checkbox" id="showrz"> Rotating zone</label><button id="fitrot">Focus rotor</button><button id="fitdom">Fit all</button></div>
+<div class="vbar"><span>Overlap:</span><button data-ov="0.15">Positive +0.15</button><button data-ov="0">Zero</button><button data-ov="-0.15">Negative −0.15</button><b id="ovnow" role="status"></b></div>
+<p id="hubnote" class="warn" role="status"></p>
+<div id="glbox"><canvas id="gl" tabindex="0" role="img" aria-label="3D model of the twisted Savonius rotor with its hub and end plates. Drag or use the arrow keys to rotate."></canvas><div id="callouts"><svg aria-hidden="true"></svg><div></div></div></div>
+<div id="legend" class="vbar" style="font:12px var(--mono);gap:12px"></div><p class="mut" id="glmsg">Drag or use the arrow keys to rotate; use the Zoom buttons or Ctrl + mouse wheel to zoom. Tick Cutaway to open up the end plates and hub (red) and see the shaft bore; the buckets stay whole but turn see-through. Tick Fluid domain to see the channel with its boundary faces colour-coded, and Rotating zone for the magenta cylinder. Dimension labels appear when the view is focused on the rotor. Spin is for viewing only and is not at rotor speed.</p></div>
+<div class="card"><h2>Boundary and fluid-domain construction</h2>
+<div class="vbar"><label class="f" for="i-cfg" style="margin:0">Model configuration</label><select id="i-cfg" style="width:auto;max-width:100%"><option value="SINGLE_PHASE_WATER">Single-phase water (fully submerged)</option><option value="TWO_PHASE_WATER_AIR_VOF">Two-phase water-air (VOF, partly submerged)</option></select></div>
+<div class="inputs" id="dinputs"></div>
+<p class="mut">SolidWorks uses Y as Top: the rotor axis and vertical direction are +Y, the horizontal plate plane is XZ, and flow runs along +X. Left is +Z when facing downstream. Bottom and top clearances are measured along Y; side clearances are measured along Z. Water depth is measured upward from the channel floor along +Y.</p>
+<p id="domwarn" class="warn" role="status"></p></div>
+<div class="card"><h2>Fluid domain dimensions</h2><div class="scroll"><table id="t-dom"></table></div></div>
+<div class="card"><h2>CFD boundary map</h2><div class="scroll"><table id="t-bnd"></table></div><p class="mut">Boundary names label faces of the fluid volume; the Fluent type is a typical choice that you set in Fluent, never inferred from the name. Interfaces appear when the scope includes the rotating and stationary zones.</p></div>
+<div class="grid"><div class="card"><h2>Bucket cross-section</h2><div id="sec"></div><p class="mut">Solid: bottom of the buckets. Dashed: top, after twist. Circles: larger end plate, mounting hub and shaft bore. Flow is along +X.</p></div>
+<div class="card"><h2>Dimensions</h2><div class="scroll"><table id="t-dim"></table></div></div></div>
+</section>
+
+<section id="solidworks" hidden>
+<div class="card"><h2>C# program using the SolidWorks API</h2>
+<ol><li>In Visual Studio, create a <b>Console App (.NET Framework)</b> in C# named <b>SavoniusRotor</b>.</li><li>Add references to <b>SolidWorks.Interop.sldworks.dll</b> and <b>SolidWorks.Interop.swconst.dll</b> from the <b>api\redist</b> folder of your SolidWorks installation.</li><li>Replace Program.cs with this code and press <b>F5</b>.</li></ol>
+<p class="mut">It builds the rotor and saves SavoniusRotor.SLDPRT and SavoniusRotor.step in your Documents folder, replacing files with those names.</p>
+<p class="mut">This copied standalone sample builds geometry only. The builder application adds the naming manifest described below.</p><textarea id="macro" readonly aria-label="C# program" style="height:360px"></textarea>
+<p><button class="pri" id="copym">Copy C# code</button> <span id="copiedm" class="mut" role="status"></span></p>
+<p class="mut">Copy again after changing any design input.</p></div>
+<div class="card"><h2>CFD naming and export manifest</h2>
+<p>The builder applies the <b>SW-CFD-NAMING-V1.0</b> convention to generated SolidWorks features and section reference planes. Blade loft features use two-digit names such as <code>BLADE_01_LOFT</code>, with section sketches named <code>BLADE_01_SECTION_01</code>; the default SolidWorks reference planes are preserved.</p>
+<p>Each exported file has a companion manifest. Fluid scopes also save <code>SavoniusRotor.CFD.SLDPRT</code> with a manifest; <code>SavoniusRotor.step</code> contains the selected CFD bodies, while <code>SavoniusRotor.STL</code> remains the rotor print geometry.</p>
+<p class="warn">The rotor-only scope contains rotor solids only. Fluid scopes create closed fluid bodies and, for the full scope, matching rotating/stationary interface geometry. CFD boundary face sets still need Named Selections in ANSYS, and the manifest does not certify exchange-format name preservation.</p>
+<p class="mut">The copy-and-paste C# sample builds the rotor only. The Build button supports all three scopes.</p></div>
+<div class="card"><h2>Planned CFD manifest (preview)</h2><p class="mut">Built from your current inputs. It shows what the builder is asked to produce; nothing here is validated yet.</p><textarea id="mf" readonly aria-label="Planned CFD manifest preview" style="height:260px"></textarea></div>
+<div class="card"><h2>Modelling steps</h2><ol class="steps" id="sw"></ol></div>
+</section>
+
+<section id="fluent" hidden>
+<div class="card"><h2>Mesh in Ansys Fluent</h2>
+<p class="mut">Uses the latest CFD model you built with the scope "Rotor + fluid and rotating zones". It removes the solid rotor, names the inlet, outlet, walls and interface, and meshes the two fluid zones in the background. No Workbench needed. Close SolidWorks first if memory is short.</p>
+<div class="vbar"><label class="f" for="i-mq" style="margin:0">Mesh</label><select id="i-mq" style="width:auto"><option value="coarse">Coarse (quick check)</option><option value="medium" selected>Medium</option><option value="fine">Fine</option></select><button class="pri" id="meshrun">Create mesh</button><button id="meshstop" hidden>Stop</button><span id="ameshmsg" role="status"></span></div>
+<pre id="meshlog" class="mut" style="margin:8px 0 0;max-height:170px;overflow:auto;font:12px var(--mono);white-space:pre-wrap"></pre>
+<div class="scroll"><table id="t-amesh"></table></div></div>
+<div class="card"><h2>Run analysis in Ansys Fluent</h2>
+<p class="mut">Uses the mesh above with your water speed and tip speed ratio, and puts the torque in the Results tab. The rotor is frozen in one position while the water around it rotates (steady MRF method), so use the numbers to compare designs, not as final values. The channel sides, top and bottom are treated as open water (symmetry).</p>
+<div class="vbar"><label class="f" for="s-tsr" style="margin:0">Tip speed ratio</label><select id="s-tsr" style="width:auto"><option value="one">Design value only</option><option value="all">All six in the Results tab</option></select><label class="f" for="s-it" style="margin:0">Iteration limit</label><select id="s-it" style="width:auto"><option value="150">150 (quick look)</option><option value="300" selected>300</option><option value="600">600</option></select><button class="pri" id="solverun">Run analysis</button><button id="solvestop" hidden>Stop</button><span id="solvemsg" role="status"></span></div>
+<pre id="solvelog" class="mut" style="margin:8px 0 0;max-height:170px;overflow:auto;font:12px var(--mono);white-space:pre-wrap"></pre>
+<div class="scroll"><table id="t-solve"></table></div></div>
+<div class="card"><h2>Planning values for ANSYS Fluent</h2><p class="warn">These are sizing estimates only. A rotor-only STEP export has no closed fluid domain, rotating or stationary zone, or named boundary faces; with a fluid-domain scope, verify the imported bodies and create or repair Named Selections in ANSYS.</p><div class="scroll"><table id="t-bc"></table></div></div>
+<div class="card"><h2>ANSYS model preparation</h2><div class="scroll"><table id="t-set"></table></div></div>
+<div class="card"><h2>ANSYS SpaceClaim, Meshing, and Fluent workflow</h2><ol class="steps" id="fl"></ol></div>
+</section>
+
+<section id="results" hidden>
+<div class="card"><h2>Torque and power from your Fluent runs</h2>
+<p><b>Run analysis</b> in the ANSYS Fluent prep tab fills this table for you. Positive torque means the water drives the rotor; negative means it brakes it. To enter values by hand, keep water speed fixed and change rotor speed for each tip speed ratio. Use the torque about the rotor axis in N·m, averaged over the last 3 revolutions, with a plus sign when it acts in the rotor's turning direction (this rotor turns from +X towards +Z, so a torque Fluent reports about +Y needs its sign reversed). Power = torque × rotor speed.</p>
+<div class="scroll"><table id="t-res"></table></div><div id="c3" style="margin-top:12px"></div><div class="tip" id="tip3"></div></div>
+<div class="card"><h2>Mesh independence check</h2><p>Run the design point at three result resolution levels (for example 4, 5, 6). A torque change under 2% between the last two is a common target.</p>
+<div class="scroll"><table id="t-mesh"></table></div><p id="meshmsg" class="mut"></p></div>
+</section>
+</div>
+<script src="three/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(){try{return JSON.parse(localStorage.getItem('sav'))||{}}catch(e){return{}}},set(v){try{localStorage.setItem('sav',JSON.stringify(v))}catch(e){}}};
+const S=Object.assign({in:{},chk:{},res:{},mesh:{}},store.get());
+const F=[["N","Total buckets (2 to 4)",2],["V","Water speed (m/s)",1],["Dmm","Rotor diameter D (mm)",500],["AR","Aspect ratio H/D",1.5],["ov","Overlap e/d (negative = gap)",0.15],["tw","Bucket twist (°)",90],["t","Bucket thickness (mm)",3],["bore","Shaft bore in hub (mm)",20],["hd","Mounting hub diameter (mm)",40],["bd","Bottom plate diameter (mm)",550],["bt","Bottom plate thickness (mm)",8],["bb","Bottom plate hole (mm), 0 = closed",20],["td","Top plate diameter (mm)",550],["tt","Top plate thickness (mm)",5],["tb","Top plate hole (mm), 0 = closed",20],["tsr","Tip speed ratio",0.9],["Cp","Expected Cp",0.18]];
+const rho=998.2,mu=1.003e-3;
+if(S.in.D!=null){S.in.Dmm??=+(S.in.D*1000).toFixed(3);delete S.in.D}
+const FD=[["UP","Upstream clearance (mm)",2500],["DN","Downstream clearance (mm)",7500],["SL","Left side clearance (mm)",2250],["SR","Right side clearance (mm)",2250],["BC","Bottom clearance (mm)",1500],["TC","Top clearance (mm)",1500],["RZC","Rotating zone radial clearance (mm)",70],["RZA","Rotating zone axial clearance (mm)",20],["WD","Water depth from bottom (mm), two-phase",2000]],ALL=F.concat(FD);
+const COL={WATER_INLET:'#3373f2',AIR_INLET:'#99bfff',WATER_OUTLET:'#f28c26',AIR_OUTLET:'#ffbf73',CHANNEL_BOTTOM:'#8c6640',CHANNEL_SIDE_LEFT:'#33b866',CHANNEL_SIDE_RIGHT:'#8fd14f',WATER_TOP:'#4dccd9',WATER_AIR_INITIAL_INTERFACE:'#8e6bd8',ROTOR_INTERFACE:'#d94ec0'};
+const fld=([k,l,d])=>`<div><label class="f" for="i-${k}">${l}</label><input type="number" step="any" id="i-${k}" value="${S.in[k]||d}"></div>`;
+$('inputs').innerHTML=F.map(fld).join('');$('dinputs').innerHTML=FD.map(fld).join('');
+$('i-cfg').value=S.in.cfg||'SINGLE_PHASE_WATER';$('i-scope').value=S.in.scope||'ROTOR_ONLY';
+function domain(p){const m=M,Ro=m.Do/2,yb=-m.H/2-m.bt,yt=m.H/2+m.tt,k=v=>v/1000;
+ const x0=-(Ro+k(p.UP)),x1=Ro+k(p.DN),z0=-(Ro+k(p.SR)),z1=Ro+k(p.SL),y0=yb-k(p.BC),y1=yt+k(p.TC);
+ m.dom={x0,x1,y0,y1,z0,z1,L:x1-x0,W:z1-z0,Ht:y1-y0};m.rz={r:Ro+k(p.RZC),ya:yb-k(p.RZA),yb:yt+k(p.RZA)};
+ m.vof=p.cfg=='TWO_PHASE_WATER_AIR_VOF';m.yw=y0+k(p.WD);
+ const sub=m.vof?Math.max(0,Math.min(m.H,m.yw+m.H/2)):m.H,flow=m.dom.W*(m.vof?m.yw-y0:m.dom.Ht);m.block=m.p.D*sub/flow}
+function bnds(){const m=M,v=m.vof,f=m.p.scope=='FULL_CFD_DOMAIN',r=[];
+ r.push(['WATER_INLET',COL.WATER_INLET,v?'x min face, below the water level':'x min face (upstream end)','Velocity inlet']);
+ if(v)r.push(['AIR_INLET',COL.AIR_INLET,'x min face, above the water level','Air-side inlet or pressure boundary']);
+ r.push(['WATER_OUTLET',COL.WATER_OUTLET,v?'x max face, below the water level':'x max face (downstream end)','Pressure outlet']);
+ if(v)r.push(['AIR_OUTLET',COL.AIR_OUTLET,'x max face above the water level, plus the top face','Air-side pressure outlet']);
+ r.push(['CHANNEL_BOTTOM',COL.CHANNEL_BOTTOM,'y min face','Wall'],['CHANNEL_SIDE_LEFT',COL.CHANNEL_SIDE_LEFT,'z max face (+Z)','Wall, or symmetry if that is your assumption'],['CHANNEL_SIDE_RIGHT',COL.CHANNEL_SIDE_RIGHT,'z min face (-Z)','Wall, or symmetry if that is your assumption']);
+ if(v)r.push(['WATER_AIR_INITIAL_INTERFACE',COL.WATER_AIR_INITIAL_INTERFACE,'Internal plane at the water depth (Y)','Not a wall: set by VOF initialisation and meshing']);
+ else r.push(['WATER_TOP',COL.WATER_TOP,'y max face','Defined top boundary (document the assumption)']);
+ if(f)r.push(['ROTOR_INTERFACE_OUTER',COL.ROTOR_INTERFACE,'Cylindrical face set on STATIONARY_FLUID_BODY','Mesh interface (not a wall)'],['ROTOR_INTERFACE_INNER',COL.ROTOR_INTERFACE,'Matching face set on ROTATING_FLUID_BODY','Mesh interface (not a wall)']);
+ r.push(['ROTOR_WALLS',null,'Fluid-contacting rotor surfaces: buckets, end plates, exposed hub','Moving wall; also the torque report group']);
+ return r}function manifest(){const m=M,p=m.p,f=p.scope=='FULL_CFD_DOMAIN',k=v=>+(v*1000).toFixed(1),d=m.dom;
+ const o={standard:'SW-CFD-NAMING-V1.0',model_configuration:p.cfg,build_scope:p.scope,units:'mm',coordinate_convention:{flow_direction:'+X',vertical_top:'+Y',rotor_axis:'+Y',horizontal_plane:'XZ',rotor_center_xz:[0,0],left_side:'+Z when facing +X with +Y up'},
+  channel:{x_min:k(d.x0),x_max:k(d.x1),y_min:k(d.y0),y_max:k(d.y1),z_min:k(d.z0),z_max:k(d.z1)}};
+ if(m.vof)o.initial_water_level_y=k(m.yw);
+ if(f)o.rotating_zone={axis:'+Y',radius:k(m.rz.r),y_min:k(m.rz.ya),y_max:k(m.rz.yb)};
+ o.features=p.scope=='ROTOR_ONLY'?[]:f?['CHANNEL_ENVELOPE','ROTATING_ZONE_ENVELOPE','ROTOR_VOLUME_SUBTRACTION','STATIONARY_VOLUME_SUBTRACTION']:['CHANNEL_ENVELOPE','FLUID_VOLUME_SUBTRACTION'];
+ o.bodies=p.scope=='ROTOR_ONLY'?[]:f?['TURBINE_ROTOR_BODY','ROTATING_FLUID_BODY','STATIONARY_FLUID_BODY']:['TURBINE_ROTOR_BODY','WATER_DOMAIN_BODY'];
+ o.boundaries=bnds().filter(r=>p.scope!='ROTOR_ONLY'||r[0]=='ROTOR_WALLS').map(r=>({name:r[0],entity_type:'FACE_SET',location:r[2],status:'PLANNED'}));
+ o.validation={status:'NOT_RUN',note:'Preview from dashboard inputs. The SolidWorks builder writes actual geometry checks and Parasolid re-import results.'};
+ return JSON.stringify(o,null,2)}function domainUI(){
+ const m=M,p=m.p,mm=v=>(v*1000).toFixed(1)+' mm',d=m.dom,rows=bnds(),dm=v=>(v/p.Dmm).toFixed(1)+' D';
+ $('t-dom').innerHTML=[["Channel length (X)",mm(d.L)],["Channel width (Z)",mm(d.W)],["Channel height (Y)",mm(d.Ht)],["Upstream / downstream of rotor",dm(p.UP)+' / '+dm(p.DN)],["Rotating zone diameter",mm(2*m.rz.r)],["Rotating zone height (Y)",mm(m.rz.yb-m.rz.ya)],["Blockage ratio (rotor frontal area / flow area)",(m.block*100).toFixed(1)+' %'],...(m.vof?[["Initial water level above bottom",mm(m.yw-d.y0)]]:[])].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
+ const w=[];if(m.block>0.1)w.push(`Blockage is ${(m.block*100).toFixed(1)} %, which is high; compare it with your physical channel.`);if(p.DN/p.Dmm<5)w.push('Downstream clearance is under 5 rotor diameters, so the outlet may constrain the near wake.');if(m.vof)w.push('VOF water level is initialisation data along +Y, not a CAD face; partition inlet and outlet faces or assign their boundary treatment in ANSYS.');
+ w.push('Run a domain-size sensitivity check before treating results as domain-independent.');$('domwarn').textContent=w.join(' ');
+ $('t-bnd').innerHTML='<tr><th>Name</th><th>Face or region</th><th>Typical Fluent type (set in Fluent)</th></tr>'+rows.map(r=>`<tr><td>${r[1]?`<i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${r[1]}"></i>`:''}${r[0]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+ $('legend').innerHTML=rows.filter(r=>r[1]).map(r=>`<span style="display:inline-flex;gap:5px;align-items:center"><i style="width:10px;height:10px;border-radius:2px;background:${r[1]}"></i>${r[0]}</span>`).join('');
+ $('scopenote').textContent={ROTOR_ONLY:'Builds the rotor solid only.',ROTOR_PLUS_FLUID:'Builds CHANNEL_ENVELOPE and subtracts the rotor to form a closed WATER_DOMAIN_BODY.',FULL_CFD_DOMAIN:'Builds separate ROTATING_FLUID_BODY and STATIONARY_FLUID_BODY volumes with coincident interface geometry.'}[p.scope]+' Y is Top in the SolidWorks model. Create or verify CFD Named Selections in ANSYS.';
+ updateBuildButton();$('mf').value=manifest()}let M;
+function calc(){
+ const p={};ALL.forEach(([k])=>p[k]=parseFloat($('i-'+k).value));p.cfg=$('i-cfg').value||'SINGLE_PHASE_WATER';p.scope=$('i-scope').value||'ROTOR_ONLY';p.D=p.Dmm/1000;
+ const d=p.D/(2-p.ov),hub=Math.max(p.hd,p.bore+4,p.bb+4,p.tb+4);
+ if(!(p.bore>0&&p.hd>0&&p.bd>=p.Dmm&&p.td>=p.Dmm&&p.bt>0&&p.tt>0&&p.bb>=0&&p.tb>=0&&hub<p.Dmm/2&&[2,3,4].includes(p.N)&&p.V>0&&p.D>0&&p.AR>0&&p.ov>=-0.5&&p.ov<0.6&&p.tw>=0&&p.tw<=180&&p.t>0&&p.t/1000<d/4&&p.tsr>0&&p.Cp>0&&p.Cp<=0.593)){$('err').textContent='Check the inputs: both plate diameters at least the rotor diameter, thicknesses positive, plate holes 0 or more, hub under half the rotor diameter, 2 to 4 buckets, overlap −0.5 to 0.6, twist 0 to 180°. Showing the last valid design.';return false}
+ {const bad=['UP','DN','SL','SR','BC','TC','RZC','RZA'].some(k=>!(p[k]>0))||!(p.RZC<Math.min(p.UP,p.DN,p.SL,p.SR)&&p.RZA<Math.min(p.BC,p.TC))||(p.cfg=='TWO_PHASE_WATER_AIR_VOF'&&!(p.WD>0&&p.WD<p.BC+p.AR*p.Dmm+p.bt+p.tt+p.TC));
+  if(bad){$('err').textContent='Check the fluid-domain inputs: clearances and rotating-zone margins must be positive, the rotating zone must fit inside the channel, and the two-phase water depth must lie inside the channel height. Showing the last valid design.';return false}}
+ $('err').textContent='';
+ const H=p.AR*p.D,e=p.ov*d,w=2*p.tsr*p.V/p.D,P=.5*rho*p.D*H*p.V**3*p.Cp;
+ const t=p.t/1000,clear=e<0?-e/2:Math.max(0,e/2-t);
+ const crosses=p.bore/2000>clear+1e-9,rr=(Math.max(p.bore,p.bb,p.tb)+hub)/4000,rc=(d-e)/2,ra=r=>Math.acos((rr*rr-rc*rc-r*r)/(2*rc*r)),rootO=ra(d/2),rootI=ra(d/2-t),trim=Math.max(p.bore,p.bb,p.tb)/2000>clear+1e-9&&!isNaN(rootO)&&!isNaN(rootI);
+ M={p,d,e,H,w,P,T:P/w,t,Do:Math.max(p.bd,p.td)/1000,bd:p.bd/1000,bt:p.bt/1000,bb:p.bb/1000,td:p.td/1000,tt:p.tt/1000,tb:p.tb/1000,bore:p.bore/1000,hd:hub/1000,raised:hub>p.hd,trim,cut:crosses&&!trim,rootO:trim?rootO:Math.PI,rootI:trim?rootI:Math.PI,rpm:w*30/Math.PI};domain(p);return true}
+function chart(el,tip,pts,xl,yl,empty){
+ if(!pts.length){$(el).innerHTML=`<p class="mut">${empty}</p>`;$(tip).textContent='';return}
+ const W=460,H=230,L=44,B=34,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ let x0=Math.min(...xs),x1=Math.max(...xs);if(x0==x1){x0--;x1++}
+ const y0=Math.min(0,...ys),y1=(Math.max(0,...ys)*1.1)||1;
+ const X=v=>L+(v-x0)/(x1-x0)*(W-L-10),Y=v=>H-B-(v-y0)/(y1-y0)*(H-B-10);
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${yl} against ${xl}">`;
+ for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4,u=x0+(x1-x0)*i/4;s+=`<line x1="${L}" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${+v.toPrecision(2)}</text><text x="${X(u)}" y="${H-18}" text-anchor="middle">${+u.toFixed(2)}</text>`}
+ s+=`<text x="${W/2}" y="${H-2}" text-anchor="middle">${xl}</text><polyline fill="none" stroke="var(--s1)" stroke-width="2" points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+ pts.forEach((p,i)=>s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/><circle data-i="${i}" cx="${X(p[0])}" cy="${Y(p[1])}" r="13" fill="transparent" tabindex="0"/>`);
+ $(el).innerHTML=s+'</svg>';$(tip).textContent='Point at a marker to read its value.';
+ $(el).querySelectorAll('[data-i]').forEach(c=>c.onpointerenter=c.onfocus=c.onclick=()=>{const p=pts[c.dataset.i];$(tip).textContent=`${xl} ${+p[0].toFixed(2)}  ·  ${yl} ${+p[1].toFixed(3)}`})}
+function section(){
+ const {p,d,e,Do,t}=M,k=Do*.56,c=(d-e)/2;
+ const path=(j,rot)=>{const a=rot*Math.PI/180+2*Math.PI*j/p.N,q=(r,th)=>{const x=c+r*Math.cos(th),y=r*Math.sin(th);return(x*Math.cos(a)-y*Math.sin(a))+' '+(-(x*Math.sin(a)+y*Math.cos(a)))};
+  const o=[],n=[];for(let i=0;i<=40;i++){o.push(q(d/2,Math.PI*i/40));n.unshift(q(d/2-t,Math.PI*i/40))}return'M'+o.concat(n).join('L')+'Z'};
+ const st='fill="none" stroke="var(--s1)" stroke-width="2" vector-effect="non-scaling-stroke"';
+ $('sec').innerHTML=`<svg viewBox="${-k} ${-k} ${2*k} ${2*k}" style="max-height:320px" role="img" aria-label="Twisted bucket cross-section"><circle r="${M.hd/2}" fill="none" stroke="var(--mut)" vector-effect="non-scaling-stroke"/><circle r="${M.bore/2}" fill="none" stroke="var(--fg)" vector-effect="non-scaling-stroke"/><circle r="${Do/2}" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/>${[...Array(p.N).keys()].map(s=>`<path d="${path(s,0)}" ${st}/><path d="${path(s,p.tw)}" ${st} stroke-dasharray="5 4" opacity=".6"/>`).join('')}</svg>`}
+function macro(){
+ const {p,d,e,H,t}=M,n=v=>v.toFixed(6);
+ return `using SolidWorks.Interop.sldworks;
+using SolidWorks.Interop.swconst;
+using System;
+using System.IO;
+
+namespace SavoniusRotor
+{
+    class Program
+    {
+        // Lengths in mm (converted to metres, which the SolidWorks API requires), angles in degrees
+        const double MM        = 0.001;
+        const double BucketDia = ${(d*1000).toFixed(3)} * MM;
+        const double Overlap   = ${(e*1000).toFixed(3)} * MM;
+        const double Height    = ${(H*1000).toFixed(3)} * MM;
+        const double TwistDeg  = ${n(p.tw)};
+        const double Thick     = ${(t*1000).toFixed(3)} * MM;
+        const double BoreDia   = ${(M.bore*1000).toFixed(3)} * MM;  // shaft bore through the hub
+        const double HubDia    = ${(M.hd*1000).toFixed(3)} * MM;  // hub length = blade height
+        const double BottomDia  = ${(M.bd*1000).toFixed(3)} * MM;
+        const double BottomT    = ${(M.bt*1000).toFixed(3)} * MM;
+        const double BottomHole = ${(M.bb*1000).toFixed(3)} * MM;  // 0 = closed
+        const double TopDia     = ${(M.td*1000).toFixed(3)} * MM;
+        const double TopT       = ${(M.tt*1000).toFixed(3)} * MM;
+        const double TopHole    = ${(M.tb*1000).toFixed(3)} * MM;  // 0 = closed
+        const int    Buckets   = ${p.N};
+
+        SldWorks swApp;
+        ModelDoc2 doc;
+        Feature axisPlane;
+        int planeCount;
+
+        [STAThread]
+        static int Main()
+        {
+            try
+            {
+                new Program().Run();
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Error: " + ex.Message);
+                return 1;
+            }
+        }
+
+        void Run()
+        {
+            Type type = Type.GetTypeFromProgID("SldWorks.Application");
+            if (type == null) throw new Exception("SolidWorks is not installed or not registered.");
+            Console.WriteLine("Connecting to SolidWorks...");
+            swApp = (SldWorks)Activator.CreateInstance(type);
+            swApp.Visible = true;
+
+            string tpl = swApp.GetUserPreferenceStringValue((int)swUserPreferenceStringValue_e.swDefaultTemplatePart);
+            doc = swApp.NewDocument(tpl, 0, 0, 0) as ModelDoc2;
+            if (doc == null) throw new Exception("No default part template. Set one in Options > Default Templates.");
+            // show the new part in mm (MMGS)
+            doc.Extension.SetUserPreferenceInteger((int)swUserPreferenceIntegerValue_e.swUnitSystem, 0,
+                (int)swUnitSystem_e.swUnitSystem_MMGS);
+            axisPlane = TopPlane();
+            try
+            {
+                // Y = 0 is the rotor bottom face; the SolidWorks Top Plane is horizontal XZ.
+                Disc(BottomT / 2, BottomDia, BottomT, "BottomPlate", BottomHole);
+                Disc(BottomT + Height / 2, HubDia, Height, "MountingHub", BoreDia);
+                for (int k = 0; k < Buckets; k++) TwistedBucket(k);
+                Disc(BottomT + Height + TopT / 2, TopDia, TopT, "TopPlate", TopHole);
+${M.cut?'                CutBore(BottomT + Height / 2, BoreDia, Height);\n':''}                HideSketchPlanes();
+                doc.ShowNamedView2("*Isometric", 7);
+                doc.ViewZoomtofit2();
+                ValidateFinalGeometry();
+                ExportValidatedParasolid();
+                WriteValidationReport();
+                Save("SavoniusRotor.SLDPRT");
+                Save("SavoniusRotor.step");
+                Save("SavoniusRotor.STL");   // for the 3D printing slicer
+                Console.WriteLine("Savonius rotor built. Y is Top; rotor axis is +Y.");
+            }
+            finally
+            {
+                doc.SketchManager.AddToDB = false;
+            }
+        }
+
+        // Top Plane sketch point (global X, -global Z) on a bucket arc; theta 0 = outer tip, pi = inner end.
+        static double[] SectionPoint(double centre, double radius, double theta, double ux, double uz)
+        {
+            double along = centre + radius * Math.Cos(theta), across = radius * Math.Sin(theta);
+            return new double[] { along * ux - across * uz, -(along * uz + across * ux) };
+        }
+
+        // k = bucket number, starting at 0
+        void TwistedBucket(int k)
+        {
+            int steps = Math.Max(1, (int)Math.Ceiling(TwistDeg / 15.0));
+            string[] names = new string[steps + 1];
+            double[][] pick = new double[steps + 1][];
+            double c = (BucketDia - Overlap) / 2;
+            double ro = BucketDia / 2;
+            double ri = ro - Thick;
+            // where each arc starts: the inner end, or inside the hub wall if the bucket would enter the bore
+            double rootOuter = ${n(M.rootO)}, rootInner = ${n(M.rootI)};
+
+            for (int i = 0; i <= steps; i++)
+            {
+                double y = BottomT + Height * i / steps;
+                double a = TwistDeg * i / steps * Math.PI / 180 + 2 * Math.PI * k / Buckets;
+                double ux = Math.Cos(a), uz = Math.Sin(a);
+                double cx = c * ux, cz = c * uz;
+
+                OpenSketchAt(y);
+                // Top Plane sketch coordinates are (global X, -global Z).
+                // Section corners: outer/inner arc at the tip, then outer/inner arc at the root.
+                double[] ot = SectionPoint(cc, ro, 0, ux, uz), it = SectionPoint(cc, ri, 0, ux, uz);
+                double[] rt = SectionPoint(cc, ro, rootOuter, ux, uz), ir = SectionPoint(cc, ri, rootInner, ux, uz);
+                SketchSegment outer = doc.SketchManager.CreateArc(cx, -cz, 0, ot[0], ot[1], 0, rt[0], rt[1], 0, -1);
+                SketchSegment inner = doc.SketchManager.CreateArc(cx, -cz, 0, it[0], it[1], 0, ir[0], ir[1], 0, -1);
+                SketchSegment tip = doc.SketchManager.CreateLine(ot[0], ot[1], 0, it[0], it[1], 0);
+                SketchSegment root = doc.SketchManager.CreateLine(rt[0], rt[1], 0, ir[0], ir[1], 0);
+                if (outer == null || inner == null || tip == null || root == null)
+                    throw new Exception("Could not draw a bucket section.");
+
+                Merge(((SketchArc)outer).GetStartPoint2(), ((SketchLine)tip).GetStartPoint2());
+                Merge(((SketchArc)inner).GetStartPoint2(), ((SketchLine)tip).GetEndPoint2());
+                Merge(((SketchArc)outer).GetEndPoint2(), ((SketchLine)root).GetStartPoint2());
+                Merge(((SketchArc)inner).GetEndPoint2(), ((SketchLine)root).GetEndPoint2());
+
+                names[i] = CloseSketch("Bucket" + (k + 1) + "_" + i, 1, 4);
+                pick[i] = new double[] { cx + ro * ux, y, cz + ro * uz };
+            }
+
+            doc.ClearSelection2(true);
+            for (int i = 0; i <= steps; i++)
+            {
+                // pick each profile near the same outer tip so the loft connectors line up
+                if (!doc.Extension.SelectByID2(names[i], "SKETCH", pick[i][0], pick[i][1], pick[i][2], true, 1, null, 0))
+                    throw new Exception("Could not select " + names[i]);
+            }
+            Feature loft = doc.FeatureManager.InsertProtrusionBlend2(false, true, false, 1, 0, 0, 1, 1,
+                true, true, false, 0, 0, 0, true, true, true, 0);
+            if (loft == null) throw new Exception("Bucket loft failed.");
+            RebuildAndCheck(loft, "Bucket loft");
+        }
+
+        // disc or ring (hole > 0) at height y, extruded equally both ways
+        void Disc(double y, double dia, double thickness, string name, double hole)
+        {
+            OpenSketchAt(y);
+            doc.SketchManager.CreateCircleByRadius(0, 0, 0, dia / 2);
+            if (hole > 0) doc.SketchManager.CreateCircleByRadius(0, 0, 0, hole / 2);
+            string sk = CloseSketch(name + "Sketch", hole > 0 ? 2 : 1, hole > 0 ? 2 : 1);
+            doc.ClearSelection2(true);
+            doc.Extension.SelectByID2(sk, "SKETCH", 0, 0, 0, false, 0, null, 0);
+            Feature f = doc.FeatureManager.FeatureExtrusion2(true, false, false,
+                (int)swEndConditions_e.swEndCondMidPlane, 0, thickness, 0,
+                false, false, false, false, 0, 0, false, false, false, false,
+                true, true, true, 0, 0, false);
+            if (f == null) throw new Exception(name + " extrusion failed.");
+            f.Name = name;
+            RebuildAndCheck(f, name);
+        }
+
+${M.cut?`        // clears bucket material that crosses the shaft bore
+        void CutBore(double y, double dia, double length)
+        {
+            OpenSketchAt(y);
+            doc.SketchManager.CreateCircleByRadius(0, 0, 0, dia / 2);
+            string sk = CloseSketch("BoreCutSketch", 1, 1);
+            doc.ClearSelection2(true);
+            doc.Extension.SelectByID2(sk, "SKETCH", 0, 0, 0, false, 0, null, 0);
+            Feature f = doc.FeatureManager.FeatureCut3(true, false, false,
+                (int)swEndConditions_e.swEndCondMidPlane, 0, length, 0,
+                false, false, false, false, 0, 0, false, false, false, false,
+                false, true, true, false, false, false, 0, 0, false);
+            if (f == null) throw new Exception("Bore cut failed.");
+            RebuildAndCheck(f, "Shaft bore cut");
+        }
+
+`:''}        void OpenSketchAt(double y)
+        {
+            doc.ClearSelection2(true);
+            axisPlane.Select2(false, 0);
+            doc.FeatureManager.InsertRefPlane(8, y, 0, 0, 0, 0);
+            Feature plane = (Feature)doc.FeatureByPositionReverse(0);
+            plane.Name = "SECTION_PLANE_" + (++planeCount).ToString("00");
+            doc.ClearSelection2(true);
+            plane.Select2(false, 0);
+            doc.SketchManager.InsertSketch(true);
+            doc.SketchManager.AddToDB = true;
+        }
+
+        string CloseSketch(string name, int expectedContours, int expectedSegments)
+        {
+            doc.SketchManager.AddToDB = false;
+            doc.SketchManager.InsertSketch(true);
+            Feature f = (Feature)doc.FeatureByPositionReverse(0);
+            if (f == null) throw new Exception("SolidWorks did not create sketch " + name + ".");
+            f.Name = name;
+            if (!doc.EditRebuild3()) throw new Exception("Sketch rebuild failed: " + name);
+            Sketch sketch = f.GetSpecificFeature2() as Sketch;
+            object[] contours = sketch == null ? null : sketch.GetSketchContours() as object[];
+            object[] segments = sketch == null ? null : sketch.GetSketchSegments() as object[];
+            if (contours == null || contours.Length != expectedContours || segments == null || segments.Length != expectedSegments)
+                throw new Exception("Sketch profile count failed for " + name + ".");
+            foreach (object item in contours)
+            {
+                SketchContour contour = item as SketchContour;
+                if (contour == null || !contour.IsClosed()) throw new Exception("Open sketch contour in " + name + ".");
+            }
+            return name;
+        }
+
+        void Merge(object a, object b)
+        {
+            doc.ClearSelection2(true);
+            ((SketchPoint)a).Select4(false, null);
+            ((SketchPoint)b).Select4(true, null);
+            doc.SketchAddConstraints("sgMERGEPOINTS");
+        }
+
+        // hides the construction planes in the finished part
+        void HideSketchPlanes()
+        {
+            doc.ClearSelection2(true);
+            int count = 0;
+            for (Feature f = (Feature)doc.FirstFeature(); f != null; f = (Feature)f.GetNextFeature())
+                if (f.GetTypeName2() == "RefPlane" && f.Name.StartsWith("SECTION_PLANE_") && f.Select2(count > 0, 0)) count++;
+            if (count > 0) doc.BlankRefGeom();
+            doc.ClearSelection2(true);
+        }
+
+        Feature TopPlane()
+        {
+            Feature f = (Feature)doc.FirstFeature();
+            while (f != null)
+            {
+                if (f.GetTypeName2() == "RefPlane" && String.Equals(f.Name, "Top Plane", StringComparison.OrdinalIgnoreCase)) return f;
+                f = (Feature)f.GetNextFeature();
+            }
+            throw new Exception("Could not find the SolidWorks Top Plane; use a Y-up part template.");
+        }
+
+        void RebuildAndCheck(Feature feature, string label)
+        {
+            if (!doc.EditRebuild3()) throw new Exception("Rebuild failed after " + label + ".");
+            bool warning;
+            int error = feature.GetErrorCode2(out warning);
+            if (error != 0 && !warning) throw new Exception("Feature " + label + " returned error " + error + ".");
+            object[] bodies = ((PartDoc)doc).GetBodies2((int)swBodyType_e.swSolidBody, false) as object[];
+            if (bodies == null || bodies.Length != 1) throw new Exception(label + " produced an unexpected solid body count.");
+            CheckSolid((Body2)bodies[0]);
+        }
+
+        void ValidateFinalGeometry()
+        {
+            object[] bodies = ((PartDoc)doc).GetBodies2((int)swBodyType_e.swSolidBody, false) as object[];
+            object[] sheets = ((PartDoc)doc).GetBodies2((int)swBodyType_e.swSheetBody, false) as object[];
+            if (bodies == null || bodies.Length != 1) throw new Exception("Quality gate blocked export: expected one connected solid body.");
+            if (sheets != null && sheets.Length != 0) throw new Exception("Quality gate blocked export: unexpected surface bodies remain.");
+            CheckSolid((Body2)bodies[0]);
+        }
+
+        void CheckSolid(Body2 body)
+        {
+            if (body == null) throw new Exception("Solid body validity check failed: body is null.");
+            FaultEntity faults = body.Check3;
+            if (faults != null && faults.Count > 0)
+            {
+                string[] codes = new string[faults.Count];
+                for (int i = 0; i < faults.Count; i++) codes[i] = faults.ErrorCode[i].ToString();
+                throw new Exception("Solid body validity check failed; IBody2.Check3 fault code(s): " + String.Join(", ", codes) + ".");
+            }
+            double[] mp = body.GetMassProperties(1.0) as double[];
+            if (mp == null || mp.Length < 5 || Double.IsNaN(mp[3]) || Double.IsInfinity(mp[3]) || mp[3] <= 0)
+                throw new Exception("Solid body has invalid or non-positive volume.");
+        }
+
+        void WriteValidationReport()
+        {
+            string report = "PROJECT: Savonius Turbine\r\nCONFIGURATION: ANSYS_ANALYSIS_GEOMETRY\r\n" +
+                "COORDINATE CONVENTION: X = flow, +Y = Top / rotor axis, Z = lateral\r\n" +
+                "EXPECTED BODY COUNT: 1\r\nACTUAL BODY COUNT: 1\r\nINVALID BODIES: 0\r\n" +
+                "DUPLICATE BODY CANDIDATES: 0 (single-solid model)\r\nUNINTENDED OVERLAPS: 0 (single-solid model)\r\n" +
+                "OPEN SHELLS: 0\r\nZERO-THICKNESS: NOT VERIFIED\r\nSKETCH SELF-INTERSECTION: NOT VERIFIED\r\n" +
+                "TINY EDGES / FACES: NOT VERIFIED\r\nEXPORT RE-IMPORT: PASS\r\nBODY COUNT MATCH: PASS\r\nVOLUME COMPARISON: PASS\r\n" +
+                "FINAL STATUS: REVIEW REQUIRED\r\nANSYS MESH STATUS: NOT RUN\r\n";
+            File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "SavoniusRotor.geometry_validation.txt"), report);
+        }
+
+        void ExportValidatedParasolid()
+        {
+            string folder = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            string stage = Path.Combine(folder, "SavoniusRotor.validation-stage.x_t");
+            string final = Path.Combine(folder, "SavoniusRotor.x_t");
+            int saveError = 0, saveWarning = 0;
+            bool saved = doc.Extension.SaveAs(stage, (int)swSaveAsVersion_e.swSaveAsCurrentVersion,
+                (int)swSaveAsOptions_e.swSaveAsOptions_Silent, null, ref saveError, ref saveWarning);
+            if (!saved || saveError != 0 || !File.Exists(stage) || new FileInfo(stage).Length < 128)
+                throw new Exception("Quality gate blocked export: Parasolid save failed or produced an invalid file.");
+            int openError = 0;
+            ModelDoc2 imported = swApp.LoadFile4(stage, "r", null, ref openError) as ModelDoc2;
+            if (imported == null) throw new Exception("Quality gate blocked export: Parasolid re-import failed.");
+            try
+            {
+                object[] source = ((PartDoc)doc).GetBodies2((int)swBodyType_e.swSolidBody, false) as object[];
+                object[] reopened = ((PartDoc)imported).GetBodies2((int)swBodyType_e.swSolidBody, false) as object[];
+                if (source == null || reopened == null || source.Length != 1 || reopened.Length != source.Length)
+                    throw new Exception("Quality gate blocked export: Parasolid body-count mismatch.");
+                CheckSolid((Body2)reopened[0]);
+                double[] a = ((Body2)source[0]).GetMassProperties(1.0) as double[];
+                double[] b = ((Body2)reopened[0]).GetMassProperties(1.0) as double[];
+                if (a == null || b == null || Math.Abs(a[3] - b[3]) > Math.Max(1e-15, Math.Abs(a[3]) * 1e-6))
+                    throw new Exception("Quality gate blocked export: Parasolid volume comparison failed.");
+            }
+            finally { try { swApp.CloseDoc(Path.GetFileName(stage)); } catch { } }
+            File.Copy(stage, final, true);
+            File.Delete(stage);
+        }
+
+        // saves to Documents; an existing file with the same name is overwritten
+        void Save(string fileName)
+        {
+            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fileName);
+            int error = doc.SaveAs3(path, 0, (int)swSaveAsOptions_e.swSaveAsOptions_Silent);
+            if (error != 0) throw new Exception("Could not save " + path + " (code " + error + ")");
+            if (!File.Exists(path) || new FileInfo(path).Length < 128) throw new Exception("Saved file is missing or implausibly small: " + path);
+            Console.WriteLine("Saved " + path);
+        }
+    }
+}
+`}
+// ---------- 3D view (three.js, bundled in the three folder so it works offline) ----------
+// Scene axes match SolidWorks: X = flow, Y = up and rotor axis, Z = lateral. Units: metres, origin at mid blade height.
+const V3={yaw:.75,pit:.42,zoom:1,spin:false,fit:'rot',rad:1,ctr:[0,0,0],ready:false};
+const cv=$('gl');
+let R3=null;
+try{
+ const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+ 
+ const scene=new THREE.Scene();scene.background=new THREE.Color('#0a1014');
+ const camera=new THREE.PerspectiveCamera(32,1,.01,100),key=new THREE.DirectionalLight(0xffffff,.6);
+ key.position.set(-.5,.8,1);camera.add(key);scene.add(camera,new THREE.HemisphereLight(0xdfefff,0x35434c,.6));
+ const model=new THREE.Group();scene.add(model);
+ R3={renderer,scene,camera,model};
+}catch(x){cv.hidden=true;$('callouts').hidden=true;$('glmsg').textContent=window.THREE?'The 3D view needs WebGL, which is not available here.':'The 3D view could not load three/three.min.js. Keep the three folder next to Dashboard.html.'}
+const solid=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.15,side:THREE.DoubleSide},o));
+// Ring with a square section; when cut, the quarter facing +X and +Z is removed and the two cut faces are closed.
+function ring3(ro,ri,ya,yb,col,cut){
+ const g=new THREE.Group(),m=solid(col),a=cut?Math.PI/2:0,len=cut?Math.PI*1.5:Math.PI*2,v=(r,y)=>new THREE.Vector2(r,y);
+ const edges=[[v(ro,ya),v(ro,yb)],[v(ri,yb),v(ro,yb)],[v(ri,ya),v(ro,ya)]];if(ri>0)edges.push([v(ri,ya),v(ri,yb)]);
+ edges.forEach(e=>g.add(new THREE.Mesh(new THREE.LatheGeometry(e,96,a,len),m)));
+ if(cut){const face=solid(new THREE.Color(col).lerp(new THREE.Color('#fff'),.35));
+  [0,-Math.PI/2].forEach(rot=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(ro-ri,yb-ya),face),h=new THREE.Group();q.position.set((ro+ri)/2,(ya+yb)/2,0);h.add(q);h.rotation.y=rot;g.add(h)})}
+ return g}
+function bucket3(j,col,cut){
+ const {p,d,e,H,t,hd}=M,NY=60,NA=48,pos=[];
+ const pt=(r,i,k)=>{const th=Math.PI*i/NA,a=p.tw*Math.PI/180*k/NY+2*Math.PI*j/p.N,x=(d-e)/2+r*Math.cos(th),z=r*Math.sin(th);return[x*Math.cos(a)-z*Math.sin(a),-H/2+H*k/NY,x*Math.sin(a)+z*Math.cos(a)]};
+ const parts=[],surf=(nu,nv,f)=>{const P=[],I=[];for(let v=0;v<=nv;v++)for(let u=0;u<=nu;u++)P.push(...f(u,v));
+  for(let v=0;v<nv;v++)for(let u=0;u<nu;u++){const a=v*(nu+1)+u,b=a+nu+1;I.push(a,a+1,b+1,a,b+1,b)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();parts.push(g)};
+ const ro=d/2,ri=ro-t;
+ [ro,ri].forEach(r=>surf(NA,NY,(u,v)=>pt(r,u,v)));
+ [0,NA].forEach(i=>surf(1,NY,(u,v)=>pt(u?ri:ro,i,v)));
+ [0,NY].forEach(k=>surf(NA,1,(u,v)=>pt(v?ri:ro,u,k)));
+ const m=solid(col,cut?{transparent:true,opacity:.28,depthWrite:false}:{});
+ // Bucket material inside the hub is merged into it or cut by the bore, so it is not drawn.
+ m.onBeforeCompile=s=>{s.uniforms.hubR={value:hd/2};
+  s.vertexShader='varying vec2 vAxis;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAxis=position.xz;');
+  s.fragmentShader='varying vec2 vAxis;uniform float hubR;\n'+s.fragmentShader.replace('void main() {','void main() {\nif(length(vAxis)<hubR)discard;')};
+ const g=new THREE.Group();parts.forEach(x=>g.add(new THREE.Mesh(x,m)));return g}
+function lines3(pairs,col){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pairs.flat(2),3));return new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:col}))}
+const glass=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o||.16,depthWrite:false,side:THREE.DoubleSide});
+function quad3(a,b,c,d,col){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([a,b,c,a,c,d].flat(),3));return new THREE.Mesh(g,glass(col))}
+function mesh3d(){
+ if(!R3||!M)return;
+ const g=R3.model,{p,H,Do,bore,hd,bd,bt,bb,td,tt,tb,dom:dm,rz}=M,y0=-H/2,y1=H/2,on=i=>$(i).checked,cut=on('showcut');
+ g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});g.clear();
+ ['#3f8fe0','#e8923a','#2fae8a','#9a74d8'].slice(0,p.N).forEach((c,j)=>g.add(bucket3(j,c,cut)));
+ g.add(ring3(hd/2,bore/2,y0,y1,'#d65a5a',cut));
+ if(on('showbot'))g.add(ring3(bd/2,bb/2,y0-bt,y0,'#8fa3b0',cut));
+ if(on('showtop'))g.add(ring3(td/2,tb/2,y1,y1+tt,'#8fa3b0',cut));
+ const ex=.12*H;g.add(lines3([[[0,y0-bt-ex,0],[0,y1+tt+ex,0]]],'#5cc3cf'));
+ if(on('showdom')){const {x0,x1,y0:b,y1:t,z0,z1}=dm,yw=M.yw,add=(...a)=>g.add(quad3(...a));
+  const fx=(x,a,c,col)=>add([x,a,z0],[x,a,z1],[x,c,z1],[x,c,z0],col),fy=(y,col)=>add([x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],col),fz=(z,col)=>add([x0,b,z],[x1,b,z],[x1,t,z],[x0,t,z],col);
+  if(M.vof){fx(x0,b,yw,COL.WATER_INLET);fx(x0,yw,t,COL.AIR_INLET);fx(x1,b,yw,COL.WATER_OUTLET);fx(x1,yw,t,COL.AIR_OUTLET);fy(t,COL.AIR_OUTLET);fy(yw,COL.WATER_AIR_INITIAL_INTERFACE)}
+  else{fx(x0,b,t,COL.WATER_INLET);fx(x1,b,t,COL.WATER_OUTLET);fy(t,COL.WATER_TOP)}
+  fz(z1,COL.CHANNEL_SIDE_LEFT);fz(z0,COL.CHANNEL_SIDE_RIGHT);fy(b,COL.CHANNEL_BOTTOM);
+  const c=[b,t].flatMap(y=>[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]);
+  g.add(lines3([[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].map(([i,j])=>[c[i],c[j]]),'#8ba0ad'));
+  if(M.vof){const w=[[x0,yw,z0],[x1,yw,z0],[x1,yw,z1],[x0,yw,z1]];g.add(lines3(w.map((q,i)=>[q,w[(i+1)%4]]),COL.WATER_AIR_INITIAL_INTERFACE))}}
+ if(on('showrz')){const h=rz.yb-rz.ya,m=new THREE.Mesh(new THREE.CylinderGeometry(rz.r,rz.r,h,72),glass(COL.ROTOR_INTERFACE,.12)),q=(i,y)=>[rz.r*Math.cos(Math.PI*i/36),y,rz.r*Math.sin(Math.PI*i/36)],L=[];
+  m.position.y=(rz.ya+rz.yb)/2;g.add(m);for(let i=0;i<72;i++)L.push([q(i,rz.ya),q(i+1,rz.ya)],[q(i,rz.yb),q(i+1,rz.yb)]);g.add(lines3(L,COL.ROTOR_INTERFACE))}
+ V3.ready=true;frame3();render()}
+// Sets what the camera looks at: the rotor, or everything that is switched on.
+function frame3(){
+ const {H,Do,bt,tt,dom:d,rz}=M;V3.ctr=[0,(tt-bt)/2,0];V3.rad=Math.hypot(Do/2,(H+bt+tt)/2);
+ if(V3.fit=='rot')return;
+ if($('showdom').checked){V3.ctr=[(d.x0+d.x1)/2,(d.y0+d.y1)/2,(d.z0+d.z1)/2];V3.rad=Math.hypot(d.x1-d.x0,d.y1-d.y0,d.z1-d.z0)/2}
+ else if($('showrz').checked)V3.rad=Math.hypot(rz.r,(rz.yb-rz.ya)/2)}
+function render(){
+ if(!R3||!V3.ready||!cv.clientWidth)return;
+ const {renderer,scene,camera}=R3,W=cv.clientWidth,h=cv.clientHeight,r=Math.min(2,window.devicePixelRatio||1),size=renderer.getSize(new THREE.Vector2());
+ if(size.x!=W||size.y!=h||renderer.getPixelRatio()!=r){renderer.setPixelRatio(r);renderer.setSize(W,h,false)}
+ camera.aspect=W/h;
+ const half=camera.fov*Math.PI/360,fit=Math.min(half,Math.atan(Math.tan(half)*camera.aspect)),dist=V3.rad/Math.sin(fit)/V3.zoom,c=new THREE.Vector3(...V3.ctr),cp=Math.cos(V3.pit),sp=Math.sin(V3.pit),s=Math.sin(V3.yaw),k=Math.cos(V3.yaw);
+ camera.position.set(s*cp,sp,k*cp).multiplyScalar(dist).add(c);camera.up.set(-s*sp,cp,-k*sp);camera.lookAt(c);
+ camera.near=dist*.01;camera.far=dist+V3.rad*2+60;camera.updateProjectionMatrix();
+ renderer.render(scene,camera);callouts(W,h)}
+// Dimension labels sit in the corners; a line joins each one to the part it describes.
+function callouts(W,h){
+ const box=$('callouts'),show=$('showdim').checked&&V3.fit=='rot';box.hidden=!show;if(!show)return;
+ const {H,bore,hd,bd,bt,bb,td,tt,tb}=M,f=v=>+(v*1000).toFixed(1),hole=v=>v?'hole '+f(v):'no hole',q=Math.SQRT1_2*.85;
+ const L=[[$('showtop').checked,0,0,[-td/2*q,H/2+tt,td/2*q],'Top plate',`dia ${f(td)}, thick ${f(tt)}, ${hole(tb)} mm`],
+  [true,1,0,[(bore+hd)/4,H*.22,0],'Hub',`dia ${f(hd)}, length ${f(H)} mm (blade height)`],
+  [$('showbot').checked,0,1,[-bd/2*q,-H/2,bd/2*q],'Bottom plate',`dia ${f(bd)}, thick ${f(bt)}, ${hole(bb)} mm`],
+  [true,1,1,[0,-H*.22,0],'Shaft bore',`dia ${f(bore)} mm`]].filter(x=>x[0]);
+ box.querySelector('div').innerHTML=L.map(x=>`<span style="${x[1]?'right':'left'}:12px;${x[2]?'bottom':'top'}:12px;text-align:${x[1]?'right':'left'}"><b>${x[4]}</b>${x[5]}</span>`).join('');
+ const spans=[...box.querySelectorAll('span')];
+ box.querySelector('svg').innerHTML=L.map((x,i)=>{const v=new THREE.Vector3(...x[3]).project(R3.camera),X=(v.x+1)/2*W,Y=(1-v.y)/2*h,s=spans[i],sx=x[1]?s.offsetLeft+8:s.offsetLeft+s.offsetWidth-8,sy=x[2]?s.offsetTop:s.offsetTop+s.offsetHeight;
+  if(x[1]&&$('showtop').checked&&!$('showcut').checked)return''; // hub and bore are hidden from view
+  return `<line x1="${sx}" y1="${sy}" x2="${X}" y2="${Y}"/><circle cx="${X}" cy="${Y}" r="3.5"/>`}).join('')}
+function turn(dx,dy){V3.yaw-=dx;V3.pit=Math.max(-1.5708,Math.min(1.5708,V3.pit+dy));render()}
+function zoom(f){V3.zoom=Math.max(.4,Math.min(30,V3.zoom*f));render()}
+function fitTo(w){V3.fit=w;V3.zoom=1;if(M)frame3();render()}
+let drag;
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;turn((e.clientX-drag[0])*.01,(e.clientY-drag[1])*.01);drag=[e.clientX,e.clientY]};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+cv.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();zoom(Math.exp(-e.deltaY*.002))},{passive:false});
+cv.onkeydown=e=>{const m={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,.15],ArrowDown:[0,-.15]}[e.key];if(m){e.preventDefault();turn(...m)}else if(e.key=='+'||e.key=='=')zoom(1.2);else if(e.key=='-')zoom(1/1.2)};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{[V3.yaw,V3.pit]={iso:[.75,.42],front:[0,0],top:[0,1.5708]}[b.dataset.v];V3.zoom=1;render()});
+document.querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{[V3.yaw,V3.pit,V3.zoom,V3.fit]=[0,1.5708,1.1,'rot'];['showtop','showdom','showrz','showcut'].forEach(i=>$(i).checked=false);const i=$('i-ov');i.value=b.dataset.ov;i.dispatchEvent(new Event('input',{bubbles:true}))});
+$('zin').onclick=()=>zoom(1.2);$('zout').onclick=()=>zoom(1/1.2);['showtop','showbot','showcut','showrz'].forEach(i=>$(i).onchange=mesh3d);$('showdim').onchange=render;
+$('showdom').onchange=e=>{V3.fit=e.target.checked?'all':'rot';V3.zoom=1;mesh3d()};
+$('fitrot').onclick=()=>fitTo('rot');$('fitdom').onclick=()=>fitTo('all');
+function loop(){if(!V3.spin)return;V3.yaw+=.012;render();requestAnimationFrame(loop)}
+$('spin').onclick=e=>{V3.spin=!V3.spin;e.target.setAttribute('aria-pressed',V3.spin);loop()};
+if(window.ResizeObserver)new ResizeObserver(render).observe(cv);
+function hubNote(){
+ const {hd,raised,cut,trim}=M;
+ $('hubnote').textContent=[raised?`Hub diameter raised to ${+(hd*1000).toFixed(1)} mm so it has at least a 2 mm wall around the bore and plate holes.`:'',cut?'Bucket walls cross the bore, so the code cuts the bore clear after building them.':trim?'Buckets would enter the shaft bore or plate holes, so they start inside the hub wall instead.':''].join(' ')}
+function design(){
+ const {p,d,e,H,w,P,T,Do,t,rpm}=M,mm=v=>(v*1000).toFixed(1)+' mm',tbl=(id,r)=>$(id).innerHTML=r.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
+ $('kpis').innerHTML=[["Estimated power",P.toFixed(1)+" W"],["Rotor speed",rpm.toFixed(1)+" rpm"],["Estimated torque",T.toFixed(2)+" N·m"],["Rotor height",(H*1000).toFixed(1)+" mm"]].map(([a,b])=>`<div class="kpi"><span>${a}</span><b>${b}</b></div>`).join('');
+ tbl('t-dim',[["Rotor diameter D",mm(p.D)],["Bucket diameter d = D/(2 − e/d)",mm(d)],[e<0?"Gap between buckets (negative overlap)":"Overlap e",e<0?mm(-e)+" (e = "+mm(e)+")":mm(e)],["Blade height H",mm(H)],["Mounting hub length (= blade height)",mm(H)],["Mounting hub diameter",mm(M.hd)],["Shaft bore",mm(M.bore)],["Bottom plate dia × thickness",mm(M.bd)+" × "+mm(M.bt)],["Bottom plate hole",M.bb?mm(M.bb):"closed"],["Top plate dia × thickness",mm(M.td)+" × "+mm(M.tt)],["Top plate hole",M.tb?mm(M.tb):"closed"],["Total printed height",mm(H+M.bt+M.tt)],["Total buckets",p.N+", spaced "+(360/p.N)+"° apart"],["Twist",p.tw+"°"],["Swept area D·H",Math.round(p.D*H*1e6).toLocaleString("en-US")+" mm²"]]);
+ $('ovnow').textContent='Showing: '+(e<0?mm(-e)+' gap (negative)':e>0?mm(e)+' overlap (positive)':'zero overlap');
+ document.querySelectorAll('[data-ov]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.ov===p.ov));
+ section();hubNote();mesh3d();$('macro').value=macro();$('copiedm').textContent='';
+ const U=p.V*(1+p.tsr),Re=rho*p.V*p.D/mu,ReU=rho*U*p.D/mu,ut=U*Math.sqrt(.0592*ReU**-.2/2),h=2*30*(mu/rho)/ut*1000;
+ const Pa=.5*rho*p.D*H*p.V**3;
+ tbl('t-bc',[["Inlet velocity (+X)",p.V+" m/s"],["Rotor angular velocity about +Y",w.toFixed(3)+" rad/s ("+(w*60/2/Math.PI).toFixed(1)+" rpm)"],["Reynolds number (V, D)",Re.toExponential(2)],["Time step for 1° of rotation",(Math.PI/180/w).toExponential(3)+" s"],["Power in the water stream ½ρ·D·H·V³",Pa.toFixed(1)+" W"],["Expected torque for Cp 0.15 to 0.30 at this TSR",(0.15*Pa/w).toFixed(2)+" to "+(0.30*Pa/w).toFixed(2)+" N·m (check your result lands near this)"],["Rotating zone diameter",mm(2*M.rz.r)],["Channel length (x)",mm(M.dom.L)],["Channel width (z)",mm(M.dom.W)],["Channel height (y)",mm(M.dom.Ht)]]);
+ tbl('t-set',[["Geometry status",p.scope=="ROTOR_ONLY"?"Rotor solid only; create and subtract the fluid volume in SpaceClaim":"Fluid bodies are built by the program; verify their names and count in ANSYS"],["Stationary zone",p.scope=="FULL_CFD_DOMAIN"?"STATIONARY_FLUID_BODY built with matching interface geometry":"Not included in this build scope"],["Fluid",M.vof?"Water (liquid) and air, VOF":"Water (liquid), turbulent flow only"],["Rotating zone",p.scope=="FULL_CFD_DOMAIN"?"ROTATING_FLUID_BODY built; axis +Y; angular speed "+w.toFixed(3)+" rad/s":"Not included in this build scope"],["Boundaries","Create or repair Named Selections, then apply inlet velocity "+p.V+" m/s along +X and a suitable pressure outlet"],["Torque","Create rotor wall Named Selections and report torque about +Y"],["Mesh","Verify mesh quality and interface pairing; refine blade gaps and rotor walls"],["Free surface",M.vof?"Two-phase water-air VOF; initial interface "+mm(M.yw-M.dom.y0)+" above the channel bottom; set the air-side boundaries in Fluent":"Not modeled; assumes a deeply submerged rotor with a defined top boundary"]].map(r=>[`<b>${r[0]}</b>`,r[1]]));
+ domainUI();results()}
+const L=[0.4,0.6,0.8,0.9,1,1.2];
+$('t-res').innerHTML='<tr><th>TSR</th><th>Rotor speed (rad/s)</th><th>Torque (N·m)</th><th>Power (W)</th><th>Ct</th><th>Cp</th></tr>'+L.map((l,i)=>`<tr><td>${l}</td><td id="v${i}"></td><td><input type="number" step="any" id="q${i}" aria-label="Moment at tip speed ratio ${l}" value="${S.res[i]??''}"></td><td id="p${i}">–</td><td id="ct${i}">–</td><td id="cp${i}">–</td></tr>`).join('');
+function results(){const {p,H}=M,pts=[];
+ L.forEach((l,i)=>{const w=2*l*p.V/p.D,q=parseFloat($('q'+i).value);$('v'+i).textContent=w.toFixed(3);if(isNaN(q)){['p','ct','cp'].forEach(k=>$(k+i).textContent='–');return}
+  const ct=q/(.25*rho*p.D*p.D*H*p.V*p.V),cp=ct*l;$('p'+i).textContent=(q*w).toFixed(2);$('ct'+i).textContent=ct.toFixed(3);$('cp'+i).innerHTML=cp>.593?`<span class="bad">${cp.toFixed(3)} check setup</span>`:cp.toFixed(3);pts.push([l,cp])});
+ chart('c3','tip3',pts,'TSR','Cp','The Cp curve appears here after you enter a torque from ANSYS Fluent.')}
+$('t-mesh').innerHTML='<tr><th>Level</th><th>Cells (millions)</th><th>Torque (N·m)</th><th>Change</th></tr>'+['Level 4','Level 5','Level 6'].map((n,i)=>`<tr><td>${n}</td>${['n','t'].map(k=>`<td><input type="number" step="any" id="m${k}${i}" aria-label="${n} ${k=='n'?'cells':'moment'}" value="${S.mesh[k+i]??''}"></td>`).join('')}<td id="md${i}">–</td></tr>`).join('');
+function mesh(){let last;[0,1,2].forEach(i=>{const a=parseFloat($('mt'+i).value),b=i?parseFloat($('mt'+(i-1)).value):NaN,d=Math.abs((a-b)/b)*100;$('md'+i).textContent=isFinite(d)?d.toFixed(2)+'%':'–';if(i==2)last=d});
+ $('meshmsg').className=!isFinite(last)?'mut':last<2?'good':'warn';$('meshmsg').textContent=!isFinite(last)?'Enter the medium and fine moments to see the verdict.':last<2?'✓ Within 2%. The medium or fine mesh is reasonable to use.':'▲ Above 2%. Refine the mesh and run again.'}
+const SW=[["Run the C# program","Build Y-up geometry and run the pre-export CAD quality gate. Parasolid X_T export is re-imported for verification; reports and manifests record the checks."],["Check the loft","Each bucket should twist smoothly. If not, edit the loft and align the green connectors."],["Check the solids","Run Tools > Evaluate > Check on the CFD part and confirm the expected named bodies are present."],["Find the exported files","Find SavoniusRotor.x_t and its geometry validation report. Fluid scopes also write SavoniusRotor.CFD.x_t; native part, STL, STEP, and manifests are included."],["Review the manifest","Confirm fluid zones and interface geometry are recorded as built; boundary Named Selections remain an ANSYS task."],["Prepare the 3D print","Use the rotor-only SavoniusRotor.STL. CFD volume bodies are not printable rotor geometry."]];
+const FL=[["Import CFD geometry","For fluid scopes, open SavoniusRotor.CFD.x_t (or the STEP fallback) and verify TURBINE_ROTOR_BODY plus the requested fluid bodies. Rotor-only scope requires domain construction in SpaceClaim. Read the geometry validation report before meshing."],["Verify fluid zones","For full scope, confirm ROTATING_FLUID_BODY and STATIONARY_FLUID_BODY are separate and have matching cylindrical interface geometry."],["Name boundaries","Create and verify Named Selections for WATER_INLET, WATER_OUTLET, channel walls, rotor walls, and any water top treatment."],["Pair interfaces","For sliding mesh, pair the inner and outer interface faces and verify the mesh interface in Fluent. For MRF, define the rotating reference frame."],["Set physics","Use water and select transient sliding mesh or MRF according to the study. VOF requires water-air multiphase setup and initial water-level patching."],["Set boundaries","Apply inlet velocity along +X and a suitable pressure outlet to the actual fluid boundary faces; document free-surface treatment."],["Mesh and solve","Check mesh quality and interface pairing, refine blade gaps and rotor walls, and confirm convergence."],["Read the torque","Create a torque report about +Y on the intended rotor wall Named Selections. Enter the time-averaged torque in Results."],["Verify the manifest","Compare imported body identities and CFD zones with the companion manifest; create or repair Named Selections in ANSYS."]];
+function steps(el,a){$(el).innerHTML=a.map(([t,d],i)=>{const k=el+i;return`<li class="${S.chk[k]?'done':''}"><label><input type="checkbox" id="${k}" ${S.chk[k]?'checked':''}><span><strong>${t}</strong><small>${d}</small></span></label></li>`}).join('')}
+steps('sw',SW);steps('fl',FL);
+function progress(){const n=SW.length+FL.length,d=Object.values(S.chk).filter(Boolean).length;$('ptext').textContent=`${d} of ${n} build and analysis steps done`;$('pbar').style.width=d/n*100+'%'}
+document.addEventListener('change',e=>{const t=e.target;if(t.type=='checkbox'&&t.closest('li')){S.chk[t.id]=t.checked;t.closest('li').classList.toggle('done',t.checked);progress();store.set(S)}});
+document.addEventListener('input',e=>{const id=e.target.id;if(id.startsWith('i-')){S.in[id.slice(2)]=e.target.value;if(calc())design()}else if(/^q\d/.test(id)){S.res[id.slice(1)]=e.target.value;results()}else if(/^m[nt]/.test(id)){S.mesh[id.slice(1)]=e.target.value;mesh()}else return;store.set(S)});
+$('copym').onclick=()=>{const t=$('macro');const fail=()=>{t.select();$('copiedm').textContent='Text selected. Press Ctrl+C.'};try{navigator.clipboard.writeText(t.value).then(()=>$('copiedm').textContent='Copied',fail)}catch(e){fail()}};
+const local=!!(window.chrome&&window.chrome.webview);
+if(!local){$('hostnote').textContent='Open this dashboard from the Savonius Rotor Builder program (StartSavoniusBuilder.cmd). The build button connects directly to the desktop app.';$('build').disabled=true}
+let buildBusy=false;
+function updateBuildButton(){ $('build').disabled=!local||buildBusy;$('buildstop').hidden=!buildBusy;$('buildstop').disabled=false;['buildreset','fbrowse','fnew'].forEach(i=>$(i).disabled=!local||buildBusy);$('fopen').disabled=!local}
+function params(){const p=M.p;return Object.entries({N:p.N,Dmm:p.Dmm,H:p.AR*p.Dmm,ov:p.ov,tw:p.tw,t:p.t,bore:p.bore,hd:p.hd,bd:p.bd,bt:p.bt,bb:p.bb,td:p.td,tt:p.tt,tb:p.tb,scope:p.scope,cfg:p.cfg,UP:p.UP,DN:p.DN,SL:p.SL,SR:p.SR,BC:p.BC,TC:p.TC,RZC:p.RZC,RZA:p.RZA,WD:p.WD}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')}
+function say(t,c){$('buildmsg').textContent=t;$('buildmsg').className=c||''}
+window.savoniusHostLog=line=>{$('buildlog').textContent+=( $('buildlog').textContent?'\n':'')+line;$('buildlog').scrollTop=$('buildlog').scrollHeight};
+window.savoniusHostResult=message=>say(message,'bad');
+// Ansys meshing (ansys/mesh.py, started by the desktop app)
+let job='mesh'; // which Ansys panel the messages belong to
+function meshSay(t,c){const m=$(job=='mesh'?'ameshmsg':'solvemsg');m.textContent=t;m.className=c||''}
+window.savoniusMeshLog=line=>{const l=$(job+'log');l.textContent+=(l.textContent?'\n':'')+line;l.scrollTop=l.scrollHeight};
+window.savoniusMeshError=t=>meshSay(t,'bad');
+window.savoniusMeshState=(busy,ok)=>{$('meshrun').disabled=$('solverun').disabled=busy;$('meshstop').hidden=!busy||job!='mesh';$('solvestop').hidden=!busy||job!='solve';const n=job=='mesh'?'Mesh':'Analysis';if(busy)meshSay(job=='mesh'?'Ansys is working. This usually takes several minutes.':'Fluent is solving. This can take an hour or more.');else meshSay(ok?n+' finished.':n+' stopped. See the messages below.',ok?'good':'bad')};
+function solveResult(r){const t=$('t-solve');if(!t.rows.length)t.innerHTML='<tr><th>TSR</th><th>Torque (N·m)</th><th>Power (W)</th><th>Cp</th><th>Iterations</th><th>Settled?</th></tr>';
+ const tr=t.insertRow();[r.tsr,r.torque.toFixed(4)+' ± '+r.spread.toFixed(4),r.power.toFixed(2),r.cp.toFixed(3),r.iterations,r.settled?'Yes':'No, use a higher limit'].forEach(x=>tr.insertCell().textContent=x);
+ const i=L.findIndex(l=>Math.abs(l-r.tsr)<1e-9);if(i>=0){$('q'+i).value=S.res[i]=String(+r.torque.toPrecision(5));store.set(S);results()}}
+window.savoniusMeshResult=json=>{const r=JSON.parse(json),q=r.quality;if(r.kind=='solve')return solveResult(r);
+ const rows=[['Cells',r.cells?r.cells.toLocaleString('en-US')+' of 1,000,000 allowed':'not reported'],['Lowest orthogonal quality',q==null?'not reported':q.toFixed(3)+(q>=.2?' (good)':q>=.1?' (acceptable)':q>=.01?' (usable, check convergence)':' (poor, try another mesh setting)')],['Cell size on rotor',r.rotor_mm+' mm'],['Time taken',r.minutes+' min'],['Mesh file',r.file]];
+ $('t-amesh').innerHTML='';rows.forEach(([a,b])=>{const tr=$('t-amesh').insertRow();tr.insertCell().textContent=a;tr.insertCell().textContent=b})};
+$('meshrun').onclick=()=>{if(!local){meshSay('Open this dashboard in the Savonius Rotor Builder app to use Ansys.','bad');return}
+ job='mesh';$('meshlog').textContent='';$('t-amesh').innerHTML='';chrome.webview.postMessage('mesh\nquality='+$('i-mq').value+'&t='+M.t*1000)};
+$('solverun').onclick=()=>{job='solve';if(!local){meshSay('Open this dashboard in the Savonius Rotor Builder app to use Ansys.','bad');return}
+ if($('err').textContent)return meshSay('Fix the design inputs first.','bad');if(M.vof)return meshSay('The analysis supports single-phase water only. Change the model configuration first.','bad');
+ $('solvelog').textContent='';$('t-solve').innerHTML='';const o={V:M.p.V,D:M.p.D,H:M.H,plate:M.Do,total:M.H+M.bt+M.tt,iterations:$('s-it').value,tsr:$('s-tsr').value=='all'?L.join(','):M.p.tsr};
+ chrome.webview.postMessage('solve\n'+Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&'))};
+$('solvestop').onclick=$('meshstop').onclick=()=>{chrome.webview.postMessage('meshcancel');meshSay('Stopping...')};
+// output folder, stop and reset
+let stopping=false;
+window.savoniusFolder=(path,note,failed)=>{$('outdir').textContent=path;$('foldermsg').textContent=note;$('foldermsg').className=failed?'bad':'good';if(!failed)$('fname').value=''};
+const folder=c=>chrome.webview.postMessage('folder\n'+c);
+$('fbrowse').onclick=()=>folder('browse');$('fopen').onclick=()=>folder('open');$('fnew').onclick=()=>folder('new='+$('fname').value);
+$('fname').onkeydown=e=>{if(e.key=='Enter'&&!$('fnew').disabled)$('fnew').click()};
+$('buildstop').onclick=()=>{stopping=true;$('buildstop').disabled=true;say('Stopping after the current SolidWorks step...');chrome.webview.postMessage('buildstop')};
+$('buildreset').onclick=()=>{$('buildlog').textContent='';say('');$('meshlog').textContent='';$('t-amesh').innerHTML='';meshSay('');chrome.webview.postMessage('resetprogress')};
+$('inreset').onclick=()=>{if(!confirm('Put all design and fluid-domain inputs back to their default values?'))return;ALL.forEach(([k,,d])=>{$('i-'+k).value=d;delete S.in[k]});store.set(S);if(calc())design()};
+updateBuildButton();if(local)folder('get');
+window.savoniusHostState=(busy,succeeded)=>{buildBusy=busy;updateBuildButton();if(busy){stopping=false;say('Building in SolidWorks...')}else if(stopping&&!succeeded)say('Stopped. Press Build to continue from the last finished model.');else say(succeeded?'Build finished.':'Build failed. See the messages below. Press Build to continue from the last finished model.',succeeded?'good':'bad')};
+$('build').onclick=()=>{if($('err').textContent)return say('Fix the design inputs first.','bad');if(!local)return say('Open this dashboard from the builder app to connect to SolidWorks.','bad');
+ $('buildlog').textContent='';say('Sending build request to the desktop app...');chrome.webview.postMessage('build\n'+params()+'&reuse='+($('reuse').checked?1:0))};
+const tabs=['design','solidworks','fluent','results'];
+function show(n){if(!tabs.includes(n))n='design';tabs.forEach(t=>$(t).hidden=t!=n);document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==n))}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{show(b.dataset.t);try{history.replaceState(null,'','#'+b.dataset.t)}catch(e){}});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+if(!calc()){ALL.forEach(([k,,d])=>$('i-'+k).value=d);calc()}
+design();mesh();progress();show(location.hash.slice(1));
+</script>
+
+</body></html>

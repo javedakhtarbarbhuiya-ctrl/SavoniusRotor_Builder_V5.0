@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+__pycache__/
+*.log
+*.trn
+*.msh.h5
+*.cas.h5
+*.dat.h5

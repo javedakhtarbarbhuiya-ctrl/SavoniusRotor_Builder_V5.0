@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update="Dashboard.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="floater.js" CopyToOutputDirectory="PreserveNewest" />
     <None Update="three\**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="ansys\*.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -56,7 +56,7 @@ svg{width:100%;height:auto;display:block;overflow:visible}svg text{fill:var(--mu
 <p class="mut" id="hostnote">Build creates Y-up SolidWorks geometry, runs the CAD quality gate, and exports Parasolid X_T for ANSYS. It also saves the rotor part, STL, optional CFD part and STEP, validation reports, and manifests in Documents\SavoniusRotor. Create or repair Named Selections in ANSYS and run a trial mesh there.</p></div>
 <p class="mut" id="ptext"></p><div class="bar"><i id="pbar"></i></div>
 <nav role="tablist" style="margin-top:14px">
-<button role="tab" data-t="design">1. Rotor design</button><button role="tab" data-t="solidworks">2. SolidWorks API</button><button role="tab" data-t="fluent">3. ANSYS Fluent prep</button><button role="tab" data-t="results">4. Results</button></nav>
+<button role="tab" data-t="design">1. Rotor design</button><button role="tab" data-t="solidworks">2. SolidWorks API</button><button role="tab" data-t="fluent">3. ANSYS Fluent prep</button><button role="tab" data-t="results">4. Results</button><button role="tab" data-t="floater">5. Floater</button></nav>
 
 <section id="design">
 <div class="card"><div class="vbar" style="justify-content:space-between"><h2 style="margin:0">Design inputs</h2><button id="inreset">Reset inputs</button></div><div class="inputs" id="inputs"></div><p id="err" class="bad"></p></div>
@@ -109,6 +109,19 @@ svg{width:100%;height:auto;display:block;overflow:visible}svg text{fill:var(--mu
 <div class="card"><h2>ANSYS SpaceClaim, Meshing, and Fluent workflow</h2><ol class="steps" id="fl"></ol></div>
 </section>
 
+<section id="floater" hidden>
+<div class="card"><h2>Floating unit</h2>
+<p class="mut">The rotor hangs in a cage under a round floater, with the gears and generators above the water. The cage, shaft and housing are one frame, and the floater slides on the rods and is clamped, so you can set how deep the rotor sits. Ropes to anchors on the bed hold the unit in the current and stop the rotor's torque from turning it.</p>
+<div class="vbar"><button id="funit">Unit</button><button id="fall">Ropes and bed</button><button id="fiso">Isometric</button><button id="fside">Side</button><button id="fzin" aria-label="Zoom in">Zoom +</button><button id="fzout" aria-label="Zoom out">Zoom −</button><label><input type="checkbox" id="fsee"> See-through floater</label><label><input type="checkbox" id="fwater" checked> Water</label></div>
+<canvas id="fgl" tabindex="0" role="img" aria-label="3D model of the floating unit. Drag or use the arrow keys to rotate." style="display:block;width:100%;height:520px;border-radius:6px;cursor:grab;touch-action:none"></canvas>
+<div class="grid" style="margin:12px 0 0"><div><label class="f" for="f-set">Cage depth: floater underside to cage top ring <b id="fsetv"></b></label><input type="range" id="f-set" min="0" max="100" step="5" style="width:100%"></div><div><label class="f" for="f-level">Show the water level change <b id="flevelv"></b></label><input type="range" id="f-level" min="-0.1" max="0.3" step="0.01" value="0" style="width:100%"></div></div>
+<p class="mut" id="fglmsg"></p></div>
+<div class="card"><h2>Checks</h2><p id="ferr" class="bad" role="status"></p><div class="scroll"><table id="t-fcheck"></table></div></div>
+<div class="card"><div class="vbar" style="justify-content:space-between"><h2 style="margin:0">Floater inputs</h2><button id="freset">Reset floater inputs</button></div><label><input type="checkbox" id="fauto"> Choose the smallest floater that floats upright (depth and lean checks)</label><div class="vbar" style="margin:10px 0 0"><label class="f" for="f-tie" style="margin:0">Ropes tied to</label><select id="f-tie" style="width:auto"></select></div><div class="scroll"><table id="t-ftie"></table></div><div id="finputs"></div><p class="mut">The rotor and water speed come from tab 1.</p></div>
+<div class="card"><h2>In the water</h2><div class="scroll"><table id="t-fstate"></table></div></div><div class="card"><h2>Sizes and power</h2><div class="scroll"><table id="t-fsize"></table></div></div>
+<div class="grid"><div class="card"><h2>Lean against water speed</h2><div id="c4"></div><div class="tip" id="tip4"></div></div><div class="card"><h2>Weights</h2><div class="scroll"><table id="t-fmass"></table></div></div></div>
+<p class="mut">These are hand calculations for steady flow and small lean angles. Waves, gusts, moving ropes, anchor holding strength and the rotor's changing side force are not included. The limits in the checks are design choices, not a standard. Test a model in water before relying on them.</p>
+</section>
 <section id="results" hidden>
 <div class="card"><h2>Torque and power from your Fluent runs</h2>
 <p><b>Run analysis</b> in the ANSYS Fluent prep tab fills this table for you. Positive torque means the water drives the rotor; negative means it brakes it. To enter values by hand, keep water speed fixed and change rotor speed for each tip speed ratio. Use the torque about the rotor axis in N·m, averaged over the last 3 revolutions, with a plus sign when it acts in the rotor's turning direction (this rotor turns from +X towards +Z, so a torque Fluent reports about +Y needs its sign reversed). Power = torque × rotor speed.</p>
@@ -652,7 +665,7 @@ function design(){
  const Pa=.5*rho*p.D*H*p.V**3;
  tbl('t-bc',[["Inlet velocity (+X)",p.V+" m/s"],["Rotor angular velocity about +Y",w.toFixed(3)+" rad/s ("+(w*60/2/Math.PI).toFixed(1)+" rpm)"],["Reynolds number (V, D)",Re.toExponential(2)],["Time step for 1° of rotation",(Math.PI/180/w).toExponential(3)+" s"],["Power in the water stream ½ρ·D·H·V³",Pa.toFixed(1)+" W"],["Expected torque for Cp 0.15 to 0.30 at this TSR",(0.15*Pa/w).toFixed(2)+" to "+(0.30*Pa/w).toFixed(2)+" N·m (check your result lands near this)"],["Rotating zone diameter",mm(2*M.rz.r)],["Channel length (x)",mm(M.dom.L)],["Channel width (z)",mm(M.dom.W)],["Channel height (y)",mm(M.dom.Ht)]]);
  tbl('t-set',[["Geometry status",p.scope=="ROTOR_ONLY"?"Rotor solid only; create and subtract the fluid volume in SpaceClaim":"Fluid bodies are built by the program; verify their names and count in ANSYS"],["Stationary zone",p.scope=="FULL_CFD_DOMAIN"?"STATIONARY_FLUID_BODY built with matching interface geometry":"Not included in this build scope"],["Fluid",M.vof?"Water (liquid) and air, VOF":"Water (liquid), turbulent flow only"],["Rotating zone",p.scope=="FULL_CFD_DOMAIN"?"ROTATING_FLUID_BODY built; axis +Y; angular speed "+w.toFixed(3)+" rad/s":"Not included in this build scope"],["Boundaries","Create or repair Named Selections, then apply inlet velocity "+p.V+" m/s along +X and a suitable pressure outlet"],["Torque","Create rotor wall Named Selections and report torque about +Y"],["Mesh","Verify mesh quality and interface pairing; refine blade gaps and rotor walls"],["Free surface",M.vof?"Two-phase water-air VOF; initial interface "+mm(M.yw-M.dom.y0)+" above the channel bottom; set the air-side boundaries in Fluent":"Not modeled; assumes a deeply submerged rotor with a defined top boundary"]].map(r=>[`<b>${r[0]}</b>`,r[1]]));
- domainUI();results()}
+ domainUI();results();if(window.floaterUpdate)floaterUpdate()}
 const L=[0.4,0.6,0.8,0.9,1,1.2];
 $('t-res').innerHTML='<tr><th>TSR</th><th>Rotor speed (rad/s)</th><th>Torque (N·m)</th><th>Power (W)</th><th>Ct</th><th>Cp</th></tr>'+L.map((l,i)=>`<tr><td>${l}</td><td id="v${i}"></td><td><input type="number" step="any" id="q${i}" aria-label="Moment at tip speed ratio ${l}" value="${S.res[i]??''}"></td><td id="p${i}">–</td><td id="ct${i}">–</td><td id="cp${i}">–</td></tr>`).join('');
 function results(){const {p,H}=M,pts=[];
@@ -713,12 +726,13 @@ updateBuildButton();if(local)folder('get');
 window.savoniusHostState=(busy,succeeded)=>{buildBusy=busy;updateBuildButton();if(busy){stopping=false;say('Building in SolidWorks...')}else if(stopping&&!succeeded)say('Stopped. Press Build to continue from the last finished model.');else say(succeeded?'Build finished.':'Build failed. See the messages below. Press Build to continue from the last finished model.',succeeded?'good':'bad')};
 $('build').onclick=()=>{if($('err').textContent)return say('Fix the design inputs first.','bad');if(!local)return say('Open this dashboard from the builder app to connect to SolidWorks.','bad');
  $('buildlog').textContent='';say('Sending build request to the desktop app...');chrome.webview.postMessage('build\n'+params()+'&reuse='+($('reuse').checked?1:0))};
-const tabs=['design','solidworks','fluent','results'];
+const tabs=['design','solidworks','fluent','results','floater'];
 function show(n){if(!tabs.includes(n))n='design';tabs.forEach(t=>$(t).hidden=t!=n);document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==n))}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{show(b.dataset.t);try{history.replaceState(null,'','#'+b.dataset.t)}catch(e){}});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 if(!calc()){ALL.forEach(([k,,d])=>$('i-'+k).value=d);calc()}
 design();mesh();progress();show(location.hash.slice(1));
 </script>
+<script src="floater.js"></script>
 
 </body></html>

@@ -77,13 +77,13 @@ def digest(path):
 
 
 def sizes(dim, wall_mm, scale):
-    d, _, volume, _ = dim
+    d, _, volume, _, gap, _ = dim
     rotor = 0.0192 * d * 1000 * scale
-    return {"rotor": rotor, "interface": 2.4 * rotor, "min": min(0.8 * rotor, 0.8 * wall_mm),
+    return {"rotor": rotor, "interface": max(1.2 * rotor, min(2.4 * rotor, 800 * gap)), "cage": 1.2 * rotor, "floater": 4 * rotor, "min": min(0.8 * rotor, 0.8 * wall_mm),
             "max": max(400 * d, 1000 * (volume / 150_000) ** (1 / 3)) * scale}
 
 
-def mesh(session, geometry, z, text):
+def mesh(session, geometry, z, text, walls):
     w = session.workflow
     w.InitializeWorkflow(WorkflowType="Watertight Geometry")
     task = w.TaskObject
@@ -94,7 +94,7 @@ def mesh(session, geometry, z, text):
 
     log("Importing the geometry into Fluent...")
     run("Import Geometry", FileName=geometry.replace("\\", "/"), LengthUnit="mm")
-    for label, size in (("rotor_wall", z["rotor"]), ("interface", z["interface"])):
+    for label in walls + ["interface"]:
         t = task["Add Local Sizing"]
         t.Arguments.set_state({"AddChild": "yes", "BOIControlName": "size_" + label, "BOIExecution": "Face Size", "BOIFaceLabelList": [label],
                                "BOIGrowthRate": 1.2, "BOISize": z[label.split("_")[0]], "BOIZoneorLabel": "label"})
@@ -111,7 +111,7 @@ def mesh(session, geometry, z, text):
     run("Create Regions", NumberOfFlowVolumes=0); run("Update Regions")
     t = task["Add Boundary Layers"]
     t.Arguments.set_state({"AddChild": "yes", "BLControlName": "bl_rotor", "OffsetMethodType": "smooth-transition", "NumberOfLayers": 3,
-                           "FaceScope": {"GrowOn": "selected-labels", "RegionsType": "fluid-regions"}, "BlLabelList": ["rotor_wall"]})
+                           "FaceScope": {"GrowOn": "selected-labels", "RegionsType": "fluid-regions"}, "BlLabelList": walls})
     if t.AddChildAndUpdate() is False: raise Stop("Fluent rejected the boundary layers.")
     log("Volume mesh (this is the longest step)...")
     text.clear()
@@ -143,10 +143,11 @@ def main():
                     finally: os._exit(2)
         threading.Thread(target=watch, daemon=True).start()
 
+        walls = ["rotor_wall"] + (["cage_wall", "floater_wall"] if dim[5] else [])
         scale = {"coarse": 1.3, "medium": 1.0, "fine": 0.8}[quality]
         for attempt in range(3):
             z = sizes(dim, wall, scale)
-            mesh(session, geometry, z, text)
+            mesh(session, geometry, z, text, walls)
             time.sleep(2)
             report = "\n".join(text)
             open("volume_report.txt", "w", encoding="utf-8").write(report)

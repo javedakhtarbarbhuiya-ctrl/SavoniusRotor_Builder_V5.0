@@ -178,8 +178,9 @@ $('fauto').onchange=e=>{S.fl.auto=e.target.checked;if(!S.fl.auto){S.fl.D=$('f-D'
 $('freset').onclick=()=>{if(!confirm('Put all floater inputs back to their default values?'))return;S.fl={};FALL.forEach(([k,,d])=>$('f-'+k).value=d);$('f-set').value=20;$('f-tie').value='mid';$('f-level').value=0;store.set(S);floaterUpdate()};
 const levelText=()=>{const v=+$('f-level').value;$('flevelv').textContent=(v>0?'+':'')+v.toFixed(2)+' m';return v};
 let fwait;
+function floaterSoon(){clearTimeout(fwait);fwait=setTimeout(floaterUpdate,150)} // after the last of several quick changes
 document.addEventListener('input',e=>{const id=e.target.id;if(!id.startsWith('f-'))return;if(id=='f-level'){floater3d(levelText());return}
- S.fl[id.slice(2)]=e.target.value;store.set(S);if(id=='f-set')$('fsetv').textContent=e.target.value+' mm';clearTimeout(fwait);fwait=setTimeout(floaterUpdate,150)});
+ S.fl[id.slice(2)]=e.target.value;store.set(S);if(id=='f-set')$('fsetv').textContent=e.target.value+' mm';floaterSoon()});
 // Sizes for FloaterBuilder.cs, in mm. The water level is the normal one, with the pull of the ropes.
 function floaterParams(){
  const g=FG,o=FO,s=floaterState(o,g,o.h,M.p.V),k={R:g.f.R,H:g.f.H,r:g.f.r,rt:g.f.rt,yF:g.yF,dr:g.dr,Rc:g.Rc,rh:g.rh,hb:g.hb,ht:g.ht,ro:g.ro,ri:g.ri,hub:g.hub,wS:g.wS,tr:g.tr,c0:g.c0,rb:g.rb,rtop:g.rtop,plate:M.Do/2,shaft:M.bore,water:s.y,depth:o.h,rp:g.rp,D:M.p.D};

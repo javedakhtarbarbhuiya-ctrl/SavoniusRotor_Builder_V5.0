@@ -84,7 +84,7 @@ namespace SavoniusRotor
             if (Buckets < 2 || Buckets > 4) return "Buckets must be 2 to 4.";
             if (OverlapRatio < -0.5 || OverlapRatio >= 0.6) return "Overlap e/d must be from -0.5 to 0.6.";
             if (RotorDia <= 0 || Height <= 0 || Wall <= 0 || Bore <= 0) return "Diameter, height, wall and bore must be above 0.";
-            if (Twist < 0 || Twist > 180) return "Twist must be 0 to 180 degrees.";
+            if (Twist < 0 || Twist > 90) return "Twist must be 0 to 90 degrees.";
             if (Wall >= BucketDia / 4) return "Bucket wall is too thick for this bucket diameter.";
             if (BottomDia < RotorDia || TopDia < RotorDia) return "Plate diameters must be at least the rotor diameter.";
             if (BottomT <= 0 || TopT <= 0) return "Plate thicknesses must be above 0.";

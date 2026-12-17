@@ -12,7 +12,7 @@ The app uses the local SolidWorks COM API directly. It does not start an HTTP se
 7. ANSYS Fluent prep tab: planning values and the SpaceClaim / Meshing / Fluent steps. Check the manifest after import.
 8. Results tab: filled by Run analysis, or type the driving torque from Fluent for each tip speed ratio. The dashboard gives power, Ct and Cp.
 
-9. Floater tab: sizes a round floater with a cage, ropes and pump around the rotor (hand calculations, 3D view only; not built in SolidWorks yet).
+9. Floater tab: sizes a round floater with a cage, ropes and pump around the rotor (hand calculations). Build floating unit makes it in SolidWorks, plus two water models for Ansys with the same channel: TURBINE_ONLY and WITH_FLOATER. Meshing and solving these two models is not included yet.
 
 Power = torque x rotor speed. Cp = power / (0.5 x water density x D x H x V^3).
 If SolidWorks is installed elsewhere, edit the SWAPI line in the .cmd. The first run needs internet access to restore WebView2 from NuGet; later runs use the restored package. The WebView2 Runtime is required when running the app.

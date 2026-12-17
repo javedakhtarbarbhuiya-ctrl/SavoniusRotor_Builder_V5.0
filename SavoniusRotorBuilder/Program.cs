@@ -158,10 +158,11 @@ namespace SavoniusRotor
             return x;
         }
 
-        public string StartBuild(string body)
+        public string StartBuild(string body, bool floater)
         {
             Dictionary<string, string> d = Parse(body);
             Config c;
+            FloaterLayout layout = null;
             try
             {
                 double bucketCount = Num(d, "N");
@@ -181,6 +182,7 @@ namespace SavoniusRotor
                     RotatingRadialClearance = Num(d, "RZC"), RotatingAxialClearance = Num(d, "RZA"),
                     WaterDepth = Num(d, "WD")
                 };
+                if (floater) layout = FloaterLayout.Read(d);
             }
             catch (Exception ex) { return ex.Message; }
             string err = c.Validate();
@@ -201,7 +203,8 @@ namespace SavoniusRotor
                 {
                     Directory.CreateDirectory(OutDir);
                     string basePath = Path.Combine(OutDir, "SavoniusRotor");
-                    new Builder(c, Add, () => stopRequested, reuse).Run(basePath, true, true, true);
+                    if (floater) new FloaterBuilder(c, layout, Add, () => stopRequested, reuse).Run(basePath);
+                    else new Builder(c, Add, () => stopRequested, reuse).Run(basePath, true, true, true);
                     Add("Done. Files are in " + OutDir);
                     succeeded = true;
                 }
@@ -311,8 +314,9 @@ namespace SavoniusRotor
                 });
                 return;
             }
-            if (!message.StartsWith("build\n", StringComparison.Ordinal)) return;
-            string error = host.StartBuild(message.Substring(6));
+            bool floater = message.StartsWith("floater\n", StringComparison.Ordinal);
+            if (!floater && !message.StartsWith("build\n", StringComparison.Ordinal)) return;
+            string error = host.StartBuild(message.Substring(message.IndexOf('\n') + 1), floater);
             if (error != null) RunScript("window.savoniusHostResult&&window.savoniusHostResult(" + JsString(error) + ")");
         }
 

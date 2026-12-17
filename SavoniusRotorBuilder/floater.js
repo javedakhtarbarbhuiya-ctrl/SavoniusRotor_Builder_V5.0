@@ -180,4 +180,14 @@ const levelText=()=>{const v=+$('f-level').value;$('flevelv').textContent=(v>0?'
 let fwait;
 document.addEventListener('input',e=>{const id=e.target.id;if(!id.startsWith('f-'))return;if(id=='f-level'){floater3d(levelText());return}
  S.fl[id.slice(2)]=e.target.value;store.set(S);if(id=='f-set')$('fsetv').textContent=e.target.value+' mm';clearTimeout(fwait);fwait=setTimeout(floaterUpdate,150)});
+// Sizes for FloaterBuilder.cs, in mm. The water level is the normal one, with the pull of the ropes.
+function floaterParams(){
+ const g=FG,o=FO,s=floaterState(o,g,o.h,M.p.V),k={R:g.f.R,H:g.f.H,r:g.f.r,rt:g.f.rt,yF:g.yF,dr:g.dr,Rc:g.Rc,rh:g.rh,hb:g.hb,ht:g.ht,ro:g.ro,ri:g.ri,hub:g.hub,wS:g.wS,tr:g.tr,c0:g.c0,rb:g.rb,rtop:g.rtop,plate:M.Do/2,shaft:M.bore,water:s.y,depth:o.h,rp:g.rp,D:M.p.D};
+ Object.keys(k).forEach(i=>k[i]=+(k[i]*1000).toFixed(6));Object.assign(k,{wall:o.wall,gap:o.gap,clr:o.clr,ratio:o.ratio,n:o.n,gen:o.gen,pump:o.pump});
+ return Object.entries(k).map(([a,b])=>'f.'+a+'='+encodeURIComponent(b)).join('&')}
+$('fbuild').onclick=()=>{const t=m=>$('fbuildmsg').textContent=m;
+ if(!local)return t('Open this dashboard from the builder app to connect to SolidWorks.');if($('err').textContent||!FG)return t('Fix the inputs first.');
+ if(floaterState(FO,FG,FO.h,M.p.V).sinks)return t('This unit does not float.');
+ t('Progress is shown in the Commands panel at the top.');$('buildlog').textContent='';say('Sending build request to the desktop app...');
+ chrome.webview.postMessage('floater\n'+params()+'&reuse='+($('reuse').checked?1:0)+'&'+floaterParams())};
 fview(false);floaterUpdate();

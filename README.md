@@ -6,6 +6,7 @@ A Windows desktop app for designing a hydrokinetic Savonius rotor with twisted b
 - creates a two-zone mesh in Ansys Fluent
 - runs a steady frozen-rotor (MRF) analysis and reports torque, power and Cp by tip speed ratio
 - saves graphs and CFD images (600 dpi PNG and PDF) and a Markdown file with all parameters and results
+- runs a queue of designs one after another and emails a comparison report through Gmail
 
 **Status:** SolidWorks building and Ansys meshing work. The analysis step runs, but the steady frozen-rotor method distorts the flow around a cross-flow rotor, so its torque, Cp and flow images are a check of the setup and not final results. A transient sliding-mesh analysis is not included yet.
 

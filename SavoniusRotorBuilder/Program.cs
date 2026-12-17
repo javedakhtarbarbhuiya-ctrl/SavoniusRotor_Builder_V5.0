@@ -113,7 +113,8 @@ namespace SavoniusRotor
     class Host
     {
         public readonly OutputFolder Folder = new OutputFolder();
-        public string OutDir { get { return Folder.Current; } }
+        public volatile string BatchFolder; // set while a batch works in its own folder
+        public string OutDir { get { return BatchFolder ?? Folder.Current; } }
         public Action<string> OnLog = delegate { };
         public Action<bool, bool> OnBuildState = delegate { };
         readonly object gate = new object();
@@ -228,6 +229,8 @@ namespace SavoniusRotor
     {
         readonly Host host;
         readonly AnsysRunner ansys;
+        readonly BatchRunner batch = new BatchRunner();
+        readonly MailSettings mail = new MailSettings();
         readonly WebView2 dashboard = new WebView2();
         readonly string page;
 
@@ -253,7 +256,35 @@ namespace SavoniusRotor
             ansys.OnResult = s => RunOnUiThread(() => RunScript("window.savoniusMeshResult&&window.savoniusMeshResult(" + JsString(s) + ")"));
             ansys.OnState = (busy, succeeded) => RunOnUiThread(() =>
                 RunScript("window.savoniusMeshState&&window.savoniusMeshState(" + (busy ? "true" : "false") + "," + (succeeded ? "true" : "false") + ")"));
-            FormClosing += delegate { ansys.Cancel(); }; // do not leave Fluent running without the dashboard
+            batch.StartBuild = (options, folder) => { host.BatchFolder = folder; return host.StartBuild(options, false); };
+            batch.StartMesh = (options, folder) => ansys.StartMesh(options, folder);
+            batch.StartSolve = (options, folder) => ansys.StartSolve(options, folder);
+            batch.StopBuild = host.Stop;
+            batch.StopAnsys = ansys.Cancel;
+            batch.MakeReport = (folder, log) => AnsysRunner.RunReport("batch_report.py", folder, log);
+            batch.SendMail = mail.Send;
+            host.OnLog += batch.StepLog;
+            ansys.OnLog += batch.StepLog;
+            ansys.OnResult += batch.StepResult;
+            host.OnBuildState += (busy, succeeded) => { if (!busy) batch.StepEnded(succeeded); };
+            ansys.OnState += (busy, succeeded) => { if (!busy) batch.StepEnded(succeeded); };
+            batch.OnLog = s =>
+            {
+                RunOnUiThread(() => RunScript("window.savoniusBatchLog&&window.savoniusBatchLog(" + JsString(s) + ")"));
+                try { Directory.CreateDirectory(BatchRoot); File.AppendAllText(Path.Combine(BatchRoot, "batch_log.txt"), DateTime.Now.ToString("yyyy-MM-dd ") + s + "\r\n"); } catch (Exception) { }
+            };
+            batch.OnState = s =>
+            {
+                if (!batch.Busy) host.BatchFolder = null;
+                RunOnUiThread(() => RunScript("window.savoniusBatch&&window.savoniusBatch(" + JsString(s) + ")"));
+            };
+            FormClosing += (s, e) =>
+            {
+                if (batch.Busy && e.CloseReason == CloseReason.UserClosing && MessageBox.Show(this, "A batch is running. Close the builder and stop the batch? Finished steps are kept.",
+                    "Savonius Rotor Builder", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) { e.Cancel = true; return; }
+                batch.Stop();
+                ansys.Cancel();
+            }; // do not leave Fluent running without the dashboard
 
             Text = "Savonius Rotor Builder V5.0";
             Font = new Font("Segoe UI", 9f);
@@ -289,6 +320,14 @@ namespace SavoniusRotor
                 !String.Equals(Path.GetFullPath(source.LocalPath), Path.GetFullPath(page), StringComparison.OrdinalIgnoreCase)) return;
             string message = e.TryGetWebMessageAsString();
             if (String.IsNullOrEmpty(message)) return;
+            if (message == "batchget" || message == "batchmail" || message == "batchopen" || message == "batchstop" || message.StartsWith("batch\n", StringComparison.Ordinal))
+            { BeginInvoke((Action)(() => HandleBatch(message))); return; }
+            if (batch.Busy && message != "folder\nget" && message != "folder\nopen")
+            {
+                if (message == "meshcancel" || message == "buildstop") batch.Stop();
+                else MessageBox.Show(this, "A batch is running. Stop it in the Batch tab first.", "Savonius Rotor Builder", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             if (message == "meshcancel") { ansys.Cancel(); return; }
             if (message == "buildstop") { host.Stop(); return; }
             if (message == "resetprogress" || message.StartsWith("folder\n", StringComparison.Ordinal)) { BeginInvoke((Action)(() => HandleFolder(message))); return; } // a dialog must not open inside a WebView2 event
@@ -318,6 +357,28 @@ namespace SavoniusRotor
             if (!floater && !message.StartsWith("build\n", StringComparison.Ordinal)) return;
             string error = host.StartBuild(message.Substring(message.IndexOf('\n') + 1), floater);
             if (error != null) RunScript("window.savoniusHostResult&&window.savoniusHostResult(" + JsString(error) + ")");
+        }
+
+        string BatchRoot { get { return Path.Combine(host.Folder.Current, "Batch"); } }
+
+        void HandleBatch(string message)
+        {
+            string problem = null;
+            if (message == "batchstop") batch.Stop();
+            else if (message == "batchmail") using (var form = new MailForm(mail)) form.ShowDialog(this);
+            else if (message == "batchopen") { Directory.CreateDirectory(BatchRoot); System.Diagnostics.Process.Start("explorer.exe", "\"" + BatchRoot + "\""); }
+            else if (message != "batchget")
+            {
+                List<string> windows = AnsysRunner.OpenWindows();
+                if (host.Busy || ansys.Busy) problem = "Wait until the current run ends, or stop it first.";
+                else if (!mail.Ready && MessageBox.Show(this, "Email is not set up, so no report will be sent. Start anyway?", "Savonius Rotor Builder", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    problem = "Not started. Press Email settings to set up the email.";
+                else if (windows.Count > 0 && MessageBox.Show(this, "These Ansys windows will be closed to free the licence. Unsaved work in them will be lost:\n\n" + String.Join("\n", windows) + "\n\nClose them and continue?",
+                    "Savonius Rotor Builder", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) problem = "Not started. Save your work in the open Ansys windows first.";
+                else problem = batch.Start(message.Substring(6), BatchRoot);
+            }
+            if (problem != null) RunScript("window.savoniusBatchError&&window.savoniusBatchError(" + JsString(problem) + ")");
+            RunScript("window.savoniusMail&&window.savoniusMail(" + JsString(mail.Ready ? "Reports go to " + mail.To + "." : "Email is not set up.") + ")");
         }
 
         // Output folder buttons and Reset progress. The page always gets the current folder back, plus a message if something failed.

@@ -56,7 +56,7 @@ svg{width:100%;height:auto;display:block;overflow:visible}svg text{fill:var(--mu
 <p class="mut" id="hostnote">Build creates Y-up SolidWorks geometry, runs the CAD quality gate, and exports Parasolid X_T for ANSYS. It also saves the rotor part, STL, optional CFD part and STEP, validation reports, and manifests in Documents\SavoniusRotor. Create or repair Named Selections in ANSYS and run a trial mesh there.</p></div>
 <p class="mut" id="ptext"></p><div class="bar"><i id="pbar"></i></div>
 <nav role="tablist" style="margin-top:14px">
-<button role="tab" data-t="design">1. Rotor design</button><button role="tab" data-t="floater">2. Floater</button><button role="tab" data-t="solidworks">3. SolidWorks API</button><button role="tab" data-t="fluent">4. ANSYS Fluent prep</button><button role="tab" data-t="results">5. Results</button></nav>
+<button role="tab" data-t="design">1. Rotor design</button><button role="tab" data-t="floater">2. Floater</button><button role="tab" data-t="solidworks">3. SolidWorks API</button><button role="tab" data-t="fluent">4. ANSYS Fluent prep</button><button role="tab" data-t="results">5. Results</button><button role="tab" data-t="batch">6. Batch</button></nav>
 
 <section id="design">
 <div class="card"><div class="vbar" style="justify-content:space-between"><h2 style="margin:0">Design inputs</h2><button id="inreset">Reset inputs</button></div><div class="inputs" id="inputs"></div><p id="err" class="bad"></p></div>
@@ -124,6 +124,19 @@ svg{width:100%;height:auto;display:block;overflow:visible}svg text{fill:var(--mu
 <div class="card"><h2>In the water</h2><div class="scroll"><table id="t-fstate"></table></div></div><div class="card"><h2>Sizes and power</h2><div class="scroll"><table id="t-fsize"></table></div></div>
 <div class="grid"><div class="card"><h2>Lean against water speed</h2><div id="c4"></div><div class="tip" id="tip4"></div></div><div class="card"><h2>Weights</h2><div class="scroll"><table id="t-fmass"></table></div></div></div>
 <p class="mut">These are hand calculations for steady flow and small lean angles. Waves, gusts, moving ropes, anchor holding strength and the rotor's changing side force are not included. The limits in the checks are design choices, not a standard. Test a model in water before relying on them.</p>
+</section>
+<section id="batch" hidden>
+<div class="card"><h2>Designs to test</h2>
+<p class="mut">Type one or more values in each box, separated by commas. Every combination becomes one design; all other inputs come from tab 1. The floater is not included yet.</p>
+<div class="inputs" id="binputs"></div>
+<div class="vbar" style="margin-top:10px"><label class="f" for="b-q" style="margin:0">Mesh</label><select id="b-q" style="width:auto"><option value="coarse">Coarse</option><option value="medium">Medium</option><option value="fine">Fine</option></select><label class="f" for="b-it" style="margin:0">Iteration limit</label><select id="b-it" style="width:auto"><option value="150">150</option><option value="300">300</option><option value="600">600</option></select><button id="badd">Add to queue</button><button id="bclear">Clear queue</button></div></div>
+<div class="card"><h2>Queue</h2>
+<p class="mut">Runs from top to bottom: SolidWorks build, mesh, analysis, report. Each design has its own folder. If one fails, the next one starts. After a stop or restart, press Start again and finished steps are skipped. Changes to the boxes above apply to designs you add afterwards.</p>
+<div class="scroll"><table id="t-batch"></table></div><p class="mut" id="batchtime"></p>
+<div class="vbar"><button class="pri" id="bstart">Start</button><button id="bstop" hidden>Stop</button><button id="bopen">Open batch folder</button><button id="bmail">Email settings</button><span id="mailmsg" class="mut"></span></div>
+<p id="batchmsg" role="status"></p>
+<pre id="batchlog" class="mut" style="margin:8px 0 0;max-height:260px;overflow:auto;font:12px var(--mono);white-space:pre-wrap"></pre>
+<p class="warn">The PC must stay on and online. Do not use Ansys or SolidWorks while the batch runs; open Ansys programs are closed before every mesh and analysis. The analysis is the steady frozen-rotor method, so do not use its Cp values to choose or publish a design.</p></div>
 </section>
 <section id="results" hidden>
 <div class="card"><h2>Torque and power from your Fluent runs</h2>
@@ -732,7 +745,7 @@ updateBuildButton();if(local)folder('get');
 window.savoniusHostState=(busy,succeeded)=>{buildBusy=busy;updateBuildButton();if(busy){stopping=false;say('Building in SolidWorks...')}else if(stopping&&!succeeded)say('Stopped. Press Build to continue from the last finished model.');else say(succeeded?'Build finished.':'Build failed. See the messages below. Press Build to continue from the last finished model.',succeeded?'good':'bad')};
 $('build').onclick=()=>{if($('err').textContent)return say('Fix the design inputs first.','bad');if(!local)return say('Open this dashboard from the builder app to connect to SolidWorks.','bad');
  $('buildlog').textContent='';say('Sending build request to the desktop app...');chrome.webview.postMessage('build\n'+params()+'&reuse='+($('reuse').checked?1:0))};
-const tabs=['design','floater','solidworks','fluent','results'];
+const tabs=['design','floater','solidworks','fluent','results','batch'];
 function show(n){if(!tabs.includes(n))n='design';tabs.forEach(t=>$(t).hidden=t!=n);document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==n))}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{show(b.dataset.t);try{history.replaceState(null,'','#'+b.dataset.t)}catch(e){}});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -740,5 +753,6 @@ if(!calc()){ALL.forEach(([k,,d])=>$('i-'+k).value=d);calc()}
 design();mesh();progress();show(location.hash.slice(1));
 </script>
 <script src="floater.js"></script>
+<script src="batch.js"></script>
 
 </body></html>

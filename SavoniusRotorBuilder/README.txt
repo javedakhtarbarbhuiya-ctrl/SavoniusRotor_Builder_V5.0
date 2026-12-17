@@ -13,6 +13,7 @@ The app uses the local SolidWorks COM API directly. It does not start an HTTP se
 8. Results tab: filled by Run analysis, or type the driving torque from Fluent for each tip speed ratio. The dashboard gives power, Ct and Cp.
 
 9. Floater tab: sizes a round floater with a cage, ropes and pump around the rotor (hand calculations). Build floating unit makes it in SolidWorks, plus two water models for Ansys with the same channel: TURBINE_ONLY and WITH_FLOATER. Meshing and solving these two models is not included yet.
+10. Batch tab: builds, meshes and analyses several designs one after another without anyone at the PC, then emails a comparison report. Set up the email once with Email settings: a Gmail address and its app password (myaccount.google.com/apppasswords). Windows encrypts the password for your user account. Files are in the Batch folder inside the output folder. Floater designs are not included yet.
 
 Power = torque x rotor speed. Cp = power / (0.5 x water density x D x H x V^3).
 If SolidWorks is installed elsewhere, edit the SWAPI line in the .cmd. The first run needs internet access to restore WebView2 from NuGet; later runs use the restored package. The WebView2 Runtime is required when running the app.

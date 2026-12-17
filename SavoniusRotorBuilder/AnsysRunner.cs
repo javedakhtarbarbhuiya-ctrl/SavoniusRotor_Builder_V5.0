@@ -202,6 +202,30 @@ namespace SavoniusRotor
             }
         }
 
+        // Runs a short script that does not use Ansys and waits for it. Returns the "file" of its RESULT line.
+        public static string RunReport(string scriptName, string folder, Action<string> log)
+        {
+            var start = new ProcessStartInfo("python", "-u " + Quote(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ansys", scriptName)) + " " + Quote(folder))
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+            start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+            using (Process process = Process.Start(start))
+            {
+                string file = null, error = "", last = "";
+                process.ErrorDataReceived += (s, e) => { if (!String.IsNullOrWhiteSpace(e.Data)) last = e.Data.Trim(); };
+                process.BeginErrorReadLine();
+                for (string line; (line = process.StandardOutput.ReadLine()) != null;)
+                {
+                    if (line.StartsWith("LOG ", StringComparison.Ordinal)) log(line.Substring(4));
+                    else if (line.StartsWith("ERROR ", StringComparison.Ordinal)) error = line.Substring(6);
+                    var m = System.Text.RegularExpressions.Regex.Match(line, @"^RESULT .*""file"": ""((?:[^""\\]|\\.)*)""");
+                    if (m.Success) file = System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value);
+                }
+                process.WaitForExit();
+                if (file == null) throw new Exception(error.Length > 0 ? error : "the report script stopped. " + last);
+                return file;
+            }
+        }
+
         static string Quote(string path) { return "\"" + path + "\""; }
     }
 }
